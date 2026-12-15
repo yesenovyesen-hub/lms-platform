@@ -88,9 +88,21 @@ export interface LessonBookmark {
   label: string;
 }
 
+export interface RegisteredUser {
+  id: string;
+  name: string;
+  email: string;
+  group: string;
+  passwordHash: string;
+  createdAt: string;
+}
+
 export interface LmsState {
   studentName: string;
   studentEmail: string;
+  studentGroup: string;
+  currentUserId: string | null;
+  registeredUsers: RegisteredUser[];
   completedLessonIds: string[];
   quizAttempts: Record<string, QuizAttempt>;
   lessonNotes: Record<string, string>;

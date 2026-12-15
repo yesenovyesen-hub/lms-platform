@@ -149,10 +149,6 @@ function buildUserContent(message, context) {
 async function callGemini(model, systemPrompt, history, userContent) {
   const apiKey = process.env.GEMINI_API_KEY.trim();
   const isVertexExpress = apiKey.startsWith('AQ.');
-  const url = isVertexExpress
-    ? `https://aiplatform.googleapis.com/v1/publishers/google/models/${encodeURIComponent(model)}:generateContent`
-    : `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
-
   const contents = [
     ...history.map((m) => ({
       role: m.role === 'assistant' ? 'model' : 'user',
@@ -161,44 +157,70 @@ async function callGemini(model, systemPrompt, history, userContent) {
     { role: 'user', parts: [{ text: userContent }] },
   ];
 
-  const payload = isVertexExpress
-    ? {
-        systemInstruction: { parts: [{ text: systemPrompt }] },
-        contents,
-        generationConfig: {
-          temperature: 0.4,
-          maxOutputTokens: 700,
+  const endpoints = isVertexExpress
+    ? [
+        {
+          url: `https://aiplatform.googleapis.com/v1/publishers/google/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
+          headers: { 'Content-Type': 'application/json' },
+          body: {
+            systemInstruction: { role: 'system', parts: [{ text: systemPrompt }] },
+            contents,
+            generationConfig: { temperature: 0.4, maxOutputTokens: 700 },
+          },
         },
-      }
-    : {
-        system_instruction: { parts: [{ text: systemPrompt }] },
-        contents,
-        generationConfig: {
-          temperature: 0.4,
-          maxOutputTokens: 700,
+        {
+          url: `https://aiplatform.googleapis.com/v1beta1/publishers/google/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
+          headers: { 'Content-Type': 'application/json' },
+          body: {
+            systemInstruction: { parts: [{ text: systemPrompt }] },
+            contents,
+            generationConfig: { temperature: 0.4, maxOutputTokens: 700 },
+          },
         },
-      };
+      ]
+    : [
+        {
+          url: `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+          body: {
+            system_instruction: { parts: [{ text: systemPrompt }] },
+            contents,
+            generationConfig: { temperature: 0.4, maxOutputTokens: 700 },
+          },
+        },
+      ];
 
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-goog-api-key': apiKey,
-    },
-    body: JSON.stringify(payload),
-    signal: AbortSignal.timeout(20_000),
-  });
+  let lastErr = 'GEMINI_UNKNOWN';
+  for (const ep of endpoints) {
+    const response = await fetch(ep.url, {
+      method: 'POST',
+      headers: ep.headers,
+      body: JSON.stringify(ep.body),
+      signal: AbortSignal.timeout(20_000),
+    });
 
-  if (!response.ok) {
-    throw new Error(`GEMINI_HTTP_${response.status}`);
+    if (response.ok) {
+      const data = await response.json();
+      const text = data?.candidates?.[0]?.content?.parts
+        ?.map((p) => p.text || '')
+        .join('')
+        .trim();
+      if (text) return text;
+      lastErr = 'GEMINI_EMPTY';
+      continue;
+    }
+
+    let detail = '';
+    try {
+      const errJson = await response.json();
+      detail = String(errJson?.error?.message || '').slice(0, 180);
+    } catch {
+      // ignore non-json error body
+    }
+    lastErr = `GEMINI_HTTP_${response.status}: ${detail}`;
   }
-  const data = await response.json();
-  const text = data?.candidates?.[0]?.content?.parts
-    ?.map((p) => p.text || '')
-    .join('')
-    .trim();
-  if (!text) throw new Error('GEMINI_EMPTY');
-  return text;
+
+  throw new Error(lastErr);
 }
 
 async function callOpenAI(model, systemPrompt, history, userContent) {
@@ -334,13 +356,7 @@ async function handleAiRequest(req, res) {
     }
 
     console.log(
-      JSON.stringify({
-        event: 'ai_reply_ok',
-        prompt_version: PROMPT_VERSION,
-        provider: active.provider,
-        model: active.model,
-        latency_ms: Date.now() - startedAt,
-      }),
+      `[ai_reply_ok] provider=${active.provider} model=${active.model} latency_ms=${Date.now() - startedAt} prompt=${PROMPT_VERSION}`,
     );
 
     return sendJson(req, res, 200, {
@@ -349,14 +365,9 @@ async function handleAiRequest(req, res) {
       model: active.model,
     });
   } catch (err) {
+    const reason = err instanceof Error ? err.message : 'unknown_error';
     console.error(
-      JSON.stringify({
-        event: 'ai_reply_error',
-        provider: active.provider,
-        model: active.model,
-        latency_ms: Date.now() - startedAt,
-        reason: err instanceof Error ? err.message : 'unknown_error',
-      }),
+      `[ai_reply_error] provider=${active.provider} model=${active.model} latency_ms=${Date.now() - startedAt} reason=${reason}`,
     );
     return sendJson(req, res, 502, {
       error: 'upstream_ai_unavailable',
@@ -446,11 +457,6 @@ const server = http.createServer(async (req, res) => {
 server.listen(PORT, '0.0.0.0', () => {
   const active = resolveAiProvider();
   console.log(
-    JSON.stringify({
-      event: 'server_started',
-      port: PORT,
-      ai_provider: active.provider,
-      ai_model: active.model,
-    }),
+    `[server_started] port=${PORT} ai_provider=${active.provider} ai_model=${active.model}`,
   );
 });

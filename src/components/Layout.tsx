@@ -8,10 +8,12 @@ import {
   GraduationCap,
   Home,
   Info,
+  LogIn,
   Moon,
   Search,
   Sun,
   User,
+  UserCheck,
   X,
 } from 'lucide-react';
 import { useLms } from '../context/LmsContext';
@@ -22,7 +24,7 @@ import { ProgressRing } from './ProgressRing';
 import { ReadingProgressBar } from './ReadingProgressBar';
 
 export function Layout({ children }: { children: React.ReactNode }) {
-  const { theme, toggleTheme, overallProgress, toasts, dismissToast } = useLms();
+  const { theme, toggleTheme, overallProgress, toasts, dismissToast, currentUser } = useLms();
   const { pathname } = useLocation();
   const [paletteOpen, setPaletteOpen] = useState(false);
 
@@ -85,6 +87,17 @@ export function Layout({ children }: { children: React.ReactNode }) {
               <AnimatedNumber value={overallProgress.percent} suffix="%" />
               <span className="progress-pill-text text-muted tabular" style={{ fontWeight: 600 }}>
                 ({overallProgress.completedLessons}/{overallProgress.totalLessons})
+              </span>
+            </Link>
+
+            <Link
+              to={currentUser ? '/profile' : '/auth'}
+              className="btn btn-secondary btn-sm header-auth-btn"
+              title={currentUser ? `Авторизован: ${currentUser.name}` : 'Регистрация и вход'}
+            >
+              {currentUser ? <UserCheck size={15} style={{ color: 'var(--status-success)' }} /> : <LogIn size={15} />}
+              <span className="header-auth-label">
+                {currentUser ? currentUser.name.split(' ')[0] : 'Войти'}
               </span>
             </Link>
 

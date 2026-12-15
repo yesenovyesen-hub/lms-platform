@@ -1,13 +1,33 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { COURSES, PASSING_SCORE_PERCENT } from '../data/courses';
-import type { Course, CourseReview, LessonBookmark, LmsState, QuizAttempt, ToastItem } from '../types/lms';
+import type { Course, CourseReview, LessonBookmark, LmsState, QuizAttempt, RegisteredUser, ToastItem } from '../types/lms';
 
 const STORAGE_KEY = 'potok-lms-state-v1';
 const THEME_KEY = 'potok-lms-theme';
 
+async function hashPassword(password: string, email: string): Promise<string> {
+  const input = `potok-lms-v1:${email.trim().toLowerCase()}:${password}`;
+  if (typeof crypto !== 'undefined' && crypto.subtle) {
+    const encoded = new TextEncoder().encode(input);
+    const buf = await crypto.subtle.digest('SHA-256', encoded);
+    return Array.from(new Uint8Array(buf))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+  }
+  let h = 2166136261;
+  for (let i = 0; i < input.length; i += 1) {
+    h ^= input.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return `fnv-${(h >>> 0).toString(16)}`;
+}
+
 const DEFAULT_STATE: LmsState = {
   studentName: 'Есенов Есен',
   studentEmail: 'esenov.esen@ast-college.edu',
+  studentGroup: 'Ast-College-252P',
+  currentUserId: null,
+  registeredUsers: [],
   completedLessonIds: [],
   quizAttempts: {},
   lessonNotes: {},
@@ -26,6 +46,9 @@ function loadInitialState(): LmsState {
     return {
       studentName: typeof parsed.studentName === 'string' && parsed.studentName.trim() ? parsed.studentName : DEFAULT_STATE.studentName,
       studentEmail: typeof parsed.studentEmail === 'string' && parsed.studentEmail.trim() ? parsed.studentEmail : DEFAULT_STATE.studentEmail,
+      studentGroup: typeof parsed.studentGroup === 'string' ? parsed.studentGroup : DEFAULT_STATE.studentGroup,
+      currentUserId: typeof parsed.currentUserId === 'string' ? parsed.currentUserId : null,
+      registeredUsers: Array.isArray(parsed.registeredUsers) ? parsed.registeredUsers : [],
       completedLessonIds: Array.isArray(parsed.completedLessonIds) ? parsed.completedLessonIds : [],
       quizAttempts: parsed.quizAttempts && typeof parsed.quizAttempts === 'object' ? parsed.quizAttempts : {},
       lessonNotes: parsed.lessonNotes && typeof parsed.lessonNotes === 'object' ? parsed.lessonNotes : {},
@@ -94,6 +117,18 @@ interface LmsContextValue {
   addReview: (courseId: string, review: Omit<CourseReview, 'id' | 'date'>) => void;
   getCourseReviews: (course: Course) => CourseReview[];
   updateStudentProfile: (name: string, email: string) => void;
+  currentUser: RegisteredUser | null;
+  registerStudent: (data: {
+    name: string;
+    email: string;
+    group: string;
+    password: string;
+  }) => Promise<{ ok: boolean; error?: string }>;
+  loginStudent: (data: {
+    email: string;
+    password: string;
+  }) => Promise<{ ok: boolean; error?: string }>;
+  logoutStudent: () => void;
   markLastVisited: (courseId: string, lessonId: string) => void;
   resetProgress: () => void;
 }
@@ -426,6 +461,105 @@ export function LmsProvider({ children }: { children: React.ReactNode }) {
     [pushToast],
   );
 
+  const currentUser = useMemo(
+    () => state.registeredUsers.find((u) => u.id === state.currentUserId) ?? null,
+    [state.registeredUsers, state.currentUserId],
+  );
+
+  const registerStudent = useCallback(
+    async (data: { name: string; email: string; group: string; password: string }) => {
+      const cleanName = data.name.trim();
+      const cleanEmail = data.email.trim().toLowerCase();
+      const cleanGroup = data.group.trim() || 'Студент Поток';
+
+      if (cleanName.length < 2) {
+        return { ok: false, error: 'Введите корректное ФИО (минимум 2 символа).' };
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+        return { ok: false, error: 'Введите корректный адрес электронной почты.' };
+      }
+      if (data.password.length < 6) {
+        return { ok: false, error: 'Пароль должен содержать минимум 6 символов.' };
+      }
+      if (state.registeredUsers.some((u) => u.email.toLowerCase() === cleanEmail)) {
+        return { ok: false, error: 'Аккаунт с таким Email уже зарегистрирован. Перейдите на вкладку «Вход».' };
+      }
+
+      const passwordHash = await hashPassword(data.password, cleanEmail);
+      const newUser: RegisteredUser = {
+        id: `usr-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        name: cleanName,
+        email: cleanEmail,
+        group: cleanGroup,
+        passwordHash,
+        createdAt: new Date().toLocaleDateString('ru-RU', {
+          day: 'numeric',
+          month: 'long',
+          year: 'numeric',
+        }),
+      };
+
+      setState((prev) => ({
+        ...prev,
+        studentName: newUser.name,
+        studentEmail: newUser.email,
+        studentGroup: newUser.group,
+        currentUserId: newUser.id,
+        registeredUsers: [...prev.registeredUsers, newUser],
+      }));
+
+      pushToast({
+        variant: 'success',
+        title: `Добро пожаловать, ${newUser.name}!`,
+        description: 'Аккаунт создан — ваше имя автоматически подставляется в сертификаты.',
+      });
+      return { ok: true };
+    },
+    [pushToast, state.registeredUsers],
+  );
+
+  const loginStudent = useCallback(
+    async (data: { email: string; password: string }) => {
+      const cleanEmail = data.email.trim().toLowerCase();
+      const user = state.registeredUsers.find((u) => u.email.toLowerCase() === cleanEmail);
+      if (!user) {
+        return { ok: false, error: 'Пользователь с таким Email не найден. Зарегистрируйтесь за 10 секунд.' };
+      }
+      const passwordHash = await hashPassword(data.password, cleanEmail);
+      if (passwordHash !== user.passwordHash) {
+        return { ok: false, error: 'Неверный пароль. Проверьте раскладку клавиатуры и попробуйте снова.' };
+      }
+
+      setState((prev) => ({
+        ...prev,
+        studentName: user.name,
+        studentEmail: user.email,
+        studentGroup: user.group,
+        currentUserId: user.id,
+      }));
+
+      pushToast({
+        variant: 'success',
+        title: `С возвращением, ${user.name}!`,
+        description: 'Вы успешно вошли в личный кабинет.',
+      });
+      return { ok: true };
+    },
+    [pushToast, state.registeredUsers],
+  );
+
+  const logoutStudent = useCallback(() => {
+    setState((prev) => ({
+      ...prev,
+      currentUserId: null,
+    }));
+    pushToast({
+      variant: 'info',
+      title: 'Вы вышли из аккаунта',
+      description: 'Ваш прогресс сохранён локально — можете войти снова в любой момент.',
+    });
+  }, [pushToast]);
+
   const markLastVisited = useCallback((courseId: string, lessonId: string) => {
     setState((prev) => {
       if (prev.lastVisited?.courseId === courseId && prev.lastVisited?.lessonId === lessonId) {
@@ -440,6 +574,9 @@ export function LmsProvider({ children }: { children: React.ReactNode }) {
       ...DEFAULT_STATE,
       studentName: prev.studentName,
       studentEmail: prev.studentEmail,
+      studentGroup: prev.studentGroup,
+      currentUserId: prev.currentUserId,
+      registeredUsers: prev.registeredUsers,
     }));
     pushToast({
       variant: 'info',
@@ -470,6 +607,10 @@ export function LmsProvider({ children }: { children: React.ReactNode }) {
       addReview,
       getCourseReviews,
       updateStudentProfile,
+      currentUser,
+      registerStudent,
+      loginStudent,
+      logoutStudent,
       markLastVisited,
       resetProgress,
     }),
@@ -494,6 +635,10 @@ export function LmsProvider({ children }: { children: React.ReactNode }) {
       addReview,
       getCourseReviews,
       updateStudentProfile,
+      currentUser,
+      registerStudent,
+      loginStudent,
+      logoutStudent,
       markLastVisited,
       resetProgress,
     ],

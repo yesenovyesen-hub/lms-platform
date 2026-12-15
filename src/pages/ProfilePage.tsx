@@ -9,12 +9,14 @@ import {
   Edit3,
   Flame,
   Lock,
+  LogOut,
   RotateCcw,
   Save,
   Sparkles,
   StickyNote,
   Trophy,
   User,
+  UserPlus,
 } from 'lucide-react';
 import { AnimatedNumber } from '../components/AnimatedNumber';
 import { CertificatePreview } from '../components/CertificatePreview';
@@ -26,9 +28,11 @@ import { COURSES, getCourseById, getLessonById } from '../data/courses';
 export function ProfilePage() {
   const {
     state,
+    currentUser,
     overallProgress,
     getCourseProgress,
     updateStudentProfile,
+    logoutStudent,
     resetProgress,
   } = useLms();
 
@@ -128,6 +132,9 @@ export function ProfilePage() {
               <span className="text-muted" style={{ fontSize: '0.9rem' }}>
                 {state.studentEmail}
               </span>
+              {state.studentGroup && (
+                <span className="badge badge-neutral">{state.studentGroup}</span>
+              )}
               {state.focusSessionsCount > 0 && (
                 <span className="badge badge-warm tabular">
                   <Flame size={12} />
@@ -139,6 +146,17 @@ export function ProfilePage() {
           </div>
 
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.55rem' }}>
+            {currentUser ? (
+              <button type="button" className="btn btn-secondary btn-sm" onClick={logoutStudent}>
+                <LogOut size={15} />
+                Выйти
+              </button>
+            ) : (
+              <Link to="/auth" className="btn btn-primary btn-sm">
+                <UserPlus size={15} />
+                Регистрация / Вход
+              </Link>
+            )}
             <button
               type="button"
               className="btn btn-secondary btn-sm"

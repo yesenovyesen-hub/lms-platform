@@ -82,6 +82,13 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
         run: () => go('/profile'),
       },
       {
+        id: 'nav-auth',
+        label: 'Регистрация и вход в аккаунт',
+        sublabel: 'Аккаунт · Создать профиль студента или войти',
+        kind: 'action',
+        run: () => go('/auth'),
+      },
+      {
         id: 'act-theme',
         label: theme === 'light' ? 'Переключить на тёмную тему' : 'Переключить на светлую тему',
         sublabel: 'Оформление · Мгновенная смена OKLCH-палитры',

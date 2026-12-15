@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import { LmsProvider } from './context/LmsContext';
+import { AuthPage } from './pages/AuthPage';
 import { CatalogPage } from './pages/CatalogPage';
 import { CourseDetailPage } from './pages/CourseDetailPage';
 import { HomePage } from './pages/HomePage';
@@ -30,6 +31,7 @@ export function App() {
             <Route path="/course/:courseId/lesson/:lessonId" element={<LessonPlayerPage />} />
             <Route path="/course/:courseId/lesson/:lessonId/quiz" element={<QuizPage />} />
             <Route path="/profile" element={<ProfilePage />} />
+            <Route path="/auth" element={<AuthPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </Layout>
