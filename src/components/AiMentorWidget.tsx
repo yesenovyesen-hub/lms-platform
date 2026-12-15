@@ -19,31 +19,50 @@ interface ChatMessage {
   actions?: AiActionLink[];
 }
 
-interface RemoteAiStatus {
-  checked: boolean;
-  configured: boolean;
+interface ActiveModelInfo {
   provider: string;
   model: string;
 }
 
 const RAILWAY_API_BASE = 'https://potok-lms-production.up.railway.app';
+const CLOUDFLARE_AI_URL = 'https://potok-lms-ai.sakura-mom-app.workers.dev/api/ai';
 
-function getApiBase(): string {
-  if (typeof window === 'undefined') return RAILWAY_API_BASE;
+function getRailwayAiUrl(): string {
+  if (typeof window === 'undefined') return `${RAILWAY_API_BASE}/api/ai`;
   const host = window.location.hostname;
-  if (host === 'potok-lms-production.up.railway.app') return '';
-  if (host === '127.0.0.1' || host === 'localhost') {
-    return window.location.port === '3000' ? '' : RAILWAY_API_BASE;
+  if (host === 'potok-lms-production.up.railway.app') return '/api/ai';
+  if ((host === '127.0.0.1' || host === 'localhost') && window.location.port === '3000') {
+    return '/api/ai';
   }
-  return RAILWAY_API_BASE;
+  return `${RAILWAY_API_BASE}/api/ai`;
 }
 
-function formatProviderBadge(status: RemoteAiStatus): string {
-  if (!status.configured) return 'Автономный AI';
-  if (status.provider === 'gemini') return `Gemini · ${status.model}`;
-  if (status.provider === 'openai') return `OpenAI · ${status.model}`;
-  if (status.provider === 'anthropic') return `Claude · ${status.model}`;
-  return 'Облачный AI';
+function formatModelLabel(info: ActiveModelInfo): string {
+  if (info.provider === 'gemini') return `Gemini · ${info.model}`;
+  if (info.provider === 'openai') return `OpenAI · ${info.model}`;
+  if (info.provider === 'anthropic') return `Claude · ${info.model}`;
+  if (info.provider === 'cloudflare-ai') return `AI · ${info.model}`;
+  return 'AI · RU / EN';
+}
+
+function renderMessageContent(text: string): React.ReactNode {
+  const segments = text.split(/(```[\s\S]*?```)/g);
+  return segments.map((seg, idx) => {
+    if (seg.startsWith('```') && seg.endsWith('```')) {
+      const clean = seg.replace(/^```[a-zA-Z0-9_-]*\n?/, '').replace(/\n?```$/, '');
+      return (
+        <pre key={idx} className="ai-code-snippet">
+          <CodeHighlight code={clean} />
+        </pre>
+      );
+    }
+    if (!seg) return null;
+    return (
+      <div key={idx} style={{ whiteSpace: 'pre-line' }}>
+        {seg.trim()}
+      </div>
+    );
+  });
 }
 
 export function openAiMentor(prompt?: string) {
@@ -57,17 +76,15 @@ export function AiMentorWidget() {
   const [isOpen, setIsOpen] = useState(false);
   const [input, setInput] = useState('');
   const [isTyping, setIsTyping] = useState(false);
-  const [remoteStatus, setRemoteStatus] = useState<RemoteAiStatus>({
-    checked: false,
-    configured: false,
-    provider: 'local-fallback',
-    model: 'potok-rag-local',
+  const [modelInfo, setModelInfo] = useState<ActiveModelInfo>({
+    provider: 'cloudflare-ai',
+    model: 'Llama 3.3 70B',
   });
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       id: 'welcome',
       role: 'assistant',
-      text: 'Привет! Я «Поток AI» — ваш ИИ-наставник и техподдержка. Понимаю текущий урок, разбираю код, даю подсказки к тестам без спойлеров и помогаю с навигацией.',
+      text: 'Привет! Я «Поток AI» — твой ИИ-наставник. Пиши свободно на русском или на English: помогу разобраться в коде, объясню любую тему, подскажу перед тестом или просто пообщаемся про IT!',
     },
   ]);
 
@@ -104,36 +121,6 @@ export function AiMentorWidget() {
   useEffect(() => () => clearTimer(), []);
 
   useEffect(() => {
-    if (!isOpen || remoteStatus.checked) return;
-    const controller = new AbortController();
-    const timeoutId = window.setTimeout(() => controller.abort(), 4000);
-
-    fetch(`${getApiBase()}/api/ai/health`, { signal: controller.signal })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (data && typeof data.configured === 'boolean') {
-          setRemoteStatus({
-            checked: true,
-            configured: data.configured,
-            provider: String(data.provider || 'local-fallback'),
-            model: String(data.model || 'potok-rag-local'),
-          });
-        } else {
-          setRemoteStatus((prev) => ({ ...prev, checked: true }));
-        }
-      })
-      .catch(() => {
-        setRemoteStatus((prev) => ({ ...prev, checked: true }));
-      })
-      .finally(() => window.clearTimeout(timeoutId));
-
-    return () => {
-      window.clearTimeout(timeoutId);
-      controller.abort();
-    };
-  }, [isOpen, remoteStatus.checked]);
-
-  useEffect(() => {
     if (listRef.current) {
       listRef.current.scrollTop = listRef.current.scrollHeight;
     }
@@ -161,7 +148,7 @@ export function AiMentorWidget() {
 
     clearTimer();
     timerRef.current = window.setInterval(() => {
-      idx += 3;
+      idx += 4;
       const slice = words.slice(0, idx).join('');
       const done = idx >= words.length;
 
@@ -182,7 +169,54 @@ export function AiMentorWidget() {
         clearTimer();
         setIsTyping(false);
       }
-    }, 24);
+    }, 20);
+  };
+
+  const callLiveAi = async (
+    trimmed: string,
+    recentHistory: { role: 'user' | 'assistant'; text: string }[],
+  ): Promise<{ text: string; provider: string; model: string } | null> => {
+    const payload = JSON.stringify({
+      message: trimmed,
+      history: recentHistory,
+      context: {
+        courseTitle: aiContext.course?.title ?? '',
+        lessonTitle: aiContext.lesson?.title ?? '',
+        lessonSummary: aiContext.lesson?.summaryIntro ?? '',
+        overallPercent: aiContext.overallPercent,
+        completedLessons: aiContext.completedLessons,
+        totalLessons: aiContext.totalLessons,
+        isQuizPage: aiContext.isQuizPage,
+      },
+    });
+
+    const endpoints = [getRailwayAiUrl(), CLOUDFLARE_AI_URL];
+    for (const url of endpoints) {
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: payload,
+        });
+        if (res.ok) {
+          const data = (await res.json()) as {
+            text?: string;
+            provider?: string;
+            model?: string;
+          };
+          if (data.text?.trim()) {
+            return {
+              text: data.text.trim(),
+              provider: data.provider || 'cloudflare-ai',
+              model: data.model || 'Llama 3.3 70B',
+            };
+          }
+        }
+      } catch {
+        // try next endpoint
+      }
+    }
+    return null;
   };
 
   const sendQuestion = async (rawText: string) => {
@@ -195,52 +229,24 @@ export function AiMentorWidget() {
       text: trimmed,
     };
     const botId = `a-${Date.now() + 1}`;
-    const localReply = generateAiMentorReply(trimmed, aiContext);
 
     setInput('');
     setIsTyping(true);
     setMessages((prev) => [...prev, userMsg, { id: botId, role: 'assistant', text: '' }]);
 
-    if (remoteStatus.configured) {
-      try {
-        const recentHistory = messages
-          .filter((m) => m.id !== 'welcome' && m.text.trim())
-          .slice(-4)
-          .map((m) => ({ role: m.role, text: m.text }));
+    const recentHistory = messages
+      .filter((m) => m.id !== 'welcome' && m.text.trim())
+      .slice(-10)
+      .map((m) => ({ role: m.role, text: m.text }));
 
-        const res = await fetch(`${getApiBase()}/api/ai`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            message: trimmed,
-            history: recentHistory,
-            context: {
-              courseTitle: aiContext.course?.title ?? '',
-              lessonTitle: aiContext.lesson?.title ?? '',
-              lessonSummary: aiContext.lesson?.summaryIntro ?? '',
-              overallPercent: aiContext.overallPercent,
-              completedLessons: aiContext.completedLessons,
-              totalLessons: aiContext.totalLessons,
-              isQuizPage: aiContext.isQuizPage,
-            },
-          }),
-        });
-
-        if (res.ok) {
-          const data = (await res.json()) as { text?: string };
-          if (data.text?.trim()) {
-            streamReplyToMessage(botId, {
-              text: data.text.trim(),
-              actions: localReply.actions,
-            });
-            return;
-          }
-        }
-      } catch {
-        // Silent fallback to local RAG mentor so the user never sees an error
-      }
+    const live = await callLiveAi(trimmed, recentHistory);
+    if (live) {
+      setModelInfo({ provider: live.provider, model: live.model });
+      streamReplyToMessage(botId, { text: live.text });
+      return;
     }
 
+    const localReply = generateAiMentorReply(trimmed, aiContext);
     streamReplyToMessage(botId, localReply);
   };
 
@@ -270,7 +276,7 @@ export function AiMentorWidget() {
       {
         id: `welcome-${Date.now()}`,
         role: 'assistant',
-        text: 'Чат очищен. Задайте любой вопрос по курсам, коду или работе платформы!',
+        text: 'Чат очищен! Пиши на русском или English — готов к новым вопросам.',
       },
     ]);
   };
@@ -278,7 +284,7 @@ export function AiMentorWidget() {
   return (
     <div className="ai-widget-root no-print">
       {isOpen && (
-        <section className="ai-panel" aria-label="ИИ-наставник и техподдержка Поток AI">
+        <section className="ai-panel" aria-label="ИИ-наставник Поток AI">
           <header className="ai-panel-header">
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', minWidth: 0 }}>
               <span className="ai-avatar">
@@ -287,7 +293,7 @@ export function AiMentorWidget() {
               <div style={{ minWidth: 0 }}>
                 <div style={{ fontWeight: 800, fontSize: '0.92rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
                   Поток AI
-                  <span className="ai-online-dot" title={formatProviderBadge(remoteStatus)} />
+                  <span className="ai-online-dot" title={formatModelLabel(modelInfo)} />
                 </div>
                 <div
                   className="text-muted"
@@ -299,8 +305,8 @@ export function AiMentorWidget() {
                   }}
                 >
                   {routeCtx.lesson
-                    ? `Урок ${routeCtx.lesson.order} · ${formatProviderBadge(remoteStatus)}`
-                    : formatProviderBadge(remoteStatus)}
+                    ? `Урок ${routeCtx.lesson.order} · ${formatModelLabel(modelInfo)}`
+                    : `${formatModelLabel(modelInfo)} · RU / EN`}
                 </div>
               </div>
             </div>
@@ -332,9 +338,7 @@ export function AiMentorWidget() {
           <div ref={listRef} className="ai-messages">
             {messages.map((msg) => (
               <div key={msg.id} className={`ai-bubble ${msg.role}`}>
-                <div style={{ whiteSpace: 'pre-line' }}>
-                  {msg.text || <span className="text-muted">Думает...</span>}
-                </div>
+                {msg.text ? renderMessageContent(msg.text) : <span className="text-muted">Думает...</span>}
 
                 {msg.code && (
                   <pre className="ai-code-snippet">
@@ -386,7 +390,7 @@ export function AiMentorWidget() {
               style={{ minHeight: 40, fontSize: '0.88rem' }}
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Спросите про урок, код или сертификат..."
+              placeholder="Напишите вопрос на русском или English..."
               aria-label="Сообщение для Поток AI"
             />
             <button
@@ -410,7 +414,7 @@ export function AiMentorWidget() {
           if (!isOpen) window.setTimeout(() => inputRef.current?.focus(), 80);
         }}
         aria-expanded={isOpen}
-        aria-label={isOpen ? 'Закрыть ИИ-наставника Поток AI' : 'Открыть ИИ-наставника и техподдержку Поток AI'}
+        aria-label={isOpen ? 'Закрыть ИИ-наставника Поток AI' : 'Открыть ИИ-наставника Поток AI'}
       >
         {isOpen ? <X size={20} /> : <Sparkles size={19} />}
         <span className="ai-fab-label">{isOpen ? 'Скрыть AI' : 'Поток AI'}</span>
