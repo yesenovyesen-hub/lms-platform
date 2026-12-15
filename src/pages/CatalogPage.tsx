@@ -114,6 +114,8 @@ export function CatalogPage() {
           <div className="input-wrap">
             <Search size={17} className="input-icon" />
             <input
+              id="catalog-search"
+              name="query"
               type="search"
               className="field-input has-icon"
               value={query}
@@ -124,6 +126,8 @@ export function CatalogPage() {
           </div>
 
           <select
+            id="catalog-level"
+            name="level"
             className="field-select"
             value={level}
             onChange={(e) => setLevel(e.target.value)}
@@ -137,6 +141,8 @@ export function CatalogPage() {
           </select>
 
           <select
+            id="catalog-status"
+            name="status"
             className="field-select"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
@@ -149,6 +155,8 @@ export function CatalogPage() {
           </select>
 
           <select
+            id="catalog-sort"
+            name="sort"
             className="field-select"
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as SortKey)}

@@ -354,6 +354,8 @@ export function CourseDetailPage() {
                 <label style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', fontSize: '0.86rem', fontWeight: 600 }}>
                   Оценка курса
                   <select
+                    id="review-rating"
+                    name="rating"
                     className="field-select"
                     value={reviewRating}
                     onChange={(e) => setReviewRating(Number(e.target.value))}
@@ -369,6 +371,8 @@ export function CourseDetailPage() {
                 <label style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', fontSize: '0.86rem', fontWeight: 600 }}>
                   Ваша роль
                   <input
+                    id="review-role"
+                    name="role"
                     type="text"
                     className="field-input"
                     value={reviewRole}
@@ -381,6 +385,8 @@ export function CourseDetailPage() {
               <label style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', fontSize: '0.86rem', fontWeight: 600 }}>
                 Впечатления о программе
                 <textarea
+                  id="review-text"
+                  name="review"
                   className="field-textarea"
                   value={reviewText}
                   onChange={(e) => setReviewText(e.target.value)}

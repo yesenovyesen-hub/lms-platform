@@ -288,6 +288,8 @@ export function LessonPlayerPage() {
                   {formatTime(currentSec)}
                 </span>
                 <input
+                  id="lesson-scrubber"
+                  name="scrubber"
                   type="range"
                   className="scrubber"
                   min={0}
@@ -446,6 +448,7 @@ export function LessonPlayerPage() {
                 </label>
                 <textarea
                   id="lesson-note-area"
+                  name="lessonNote"
                   className="field-textarea"
                   style={{ minHeight: 160 }}
                   value={noteText}

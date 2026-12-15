@@ -145,6 +145,8 @@ export function ProfilePage() {
             <label style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', fontSize: '0.85rem', fontWeight: 600 }}>
               ФИО для сертификата
               <input
+                id="profile-student-name"
+                name="studentName"
                 type="text"
                 className="field-input"
                 value={nameInput}
@@ -155,6 +157,8 @@ export function ProfilePage() {
             <label style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', fontSize: '0.85rem', fontWeight: 600 }}>
               Email студента
               <input
+                id="profile-student-email"
+                name="studentEmail"
                 type="email"
                 className="field-input"
                 value={emailInput}
