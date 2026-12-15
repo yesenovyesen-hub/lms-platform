@@ -16,15 +16,45 @@ import {
   UserCheck,
   X,
 } from 'lucide-react';
-import { useLms } from '../context/LmsContext';
+import { useLms, type PaletteId } from '../context/LmsContext';
 import { AiMentorWidget } from './AiMentorWidget';
 import { AnimatedNumber } from './AnimatedNumber';
 import { CommandPalette } from './CommandPalette';
 import { ProgressRing } from './ProgressRing';
 import { ReadingProgressBar } from './ReadingProgressBar';
 
+const PALETTE_OPTIONS: Array<{
+  id: PaletteId;
+  label: string;
+  description: string;
+  swatch: string;
+  ring: string;
+}> = [
+  {
+    id: 'terracotta',
+    label: 'Терракота',
+    description: 'Палитра «Терракота» — обсидиан, медь и золото',
+    swatch: 'linear-gradient(135deg, #e05a33 52%, #e6b44c 100%)',
+    ring: '#e05a33',
+  },
+  {
+    id: 'cobalt',
+    label: 'Кобальт',
+    description: 'Палитра «Кобальт» — швейцарская полночь, ультрамарин и лайм',
+    swatch: 'linear-gradient(135deg, #3c78ff 52%, #a8e030 100%)',
+    ring: '#3c78ff',
+  },
+  {
+    id: 'emerald',
+    label: 'Изумруд',
+    description: 'Палитра «Изумруд» — лесной сланец, изумруд и янтарь',
+    swatch: 'linear-gradient(135deg, #1db896 52%, #eba534 100%)',
+    ring: '#1db896',
+  },
+];
+
 export function Layout({ children }: { children: React.ReactNode }) {
-  const { theme, toggleTheme, overallProgress, toasts, dismissToast, currentUser } = useLms();
+  const { theme, palette, toggleTheme, setPalette, overallProgress, toasts, dismissToast, currentUser } = useLms();
   const { pathname } = useLocation();
   const [paletteOpen, setPaletteOpen] = useState(false);
 
@@ -100,6 +130,30 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 {currentUser ? currentUser.name.split(' ')[0] : 'Войти'}
               </span>
             </Link>
+
+            <div className="palette-switcher" role="group" aria-label="Выбор цветовой палитры">
+              {PALETTE_OPTIONS.map((item) => {
+                const active = palette === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={`palette-swatch ${active ? 'active' : ''}`}
+                    onClick={() => setPalette(item.id)}
+                    aria-pressed={active}
+                    aria-label={item.description}
+                    title={`Палитра: ${item.label}`}
+                    style={{ '--swatch-ring': item.ring } as React.CSSProperties}
+                  >
+                    <span
+                      className="palette-swatch-dot"
+                      style={{ background: item.swatch }}
+                      aria-hidden="true"
+                    />
+                  </button>
+                );
+              })}
+            </div>
 
             <button
               type="button"

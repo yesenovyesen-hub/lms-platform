@@ -4,6 +4,9 @@ import type { Course, CourseReview, LessonBookmark, LmsState, QuizAttempt, Regis
 
 const STORAGE_KEY = 'potok-lms-state-v1';
 const THEME_KEY = 'potok-lms-theme';
+const PALETTE_KEY = 'potok-lms-palette';
+
+export type PaletteId = 'terracotta' | 'cobalt' | 'emerald';
 
 async function hashPassword(password: string, email: string): Promise<string> {
   const input = `potok-lms-v1:${email.trim().toLowerCase()}:${password}`;
@@ -67,9 +70,19 @@ function loadInitialTheme(): 'light' | 'dark' {
   try {
     const saved = localStorage.getItem(THEME_KEY);
     if (saved === 'light' || saved === 'dark') return saved;
-    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    return 'dark';
   } catch {
-    return 'light';
+    return 'dark';
+  }
+}
+
+function loadInitialPalette(): PaletteId {
+  try {
+    const saved = localStorage.getItem(PALETTE_KEY);
+    if (saved === 'terracotta' || saved === 'cobalt' || saved === 'emerald') return saved;
+    return 'terracotta';
+  } catch {
+    return 'terracotta';
   }
 }
 
@@ -93,8 +106,10 @@ interface SubmitQuizResult {
 interface LmsContextValue {
   state: LmsState;
   theme: 'light' | 'dark';
+  palette: PaletteId;
   toasts: ToastItem[];
   toggleTheme: () => void;
+  setPalette: (palette: PaletteId) => void;
   dismissToast: (id: string) => void;
   pushToast: (toast: Omit<ToastItem, 'id'>) => void;
   isLessonCompleted: (lessonId: string) => boolean;
@@ -138,6 +153,7 @@ const LmsContext = createContext<LmsContextValue | null>(null);
 export function LmsProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<LmsState>(loadInitialState);
   const [theme, setTheme] = useState<'light' | 'dark'>(loadInitialTheme);
+  const [palette, setPaletteState] = useState<PaletteId>(loadInitialPalette);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
   useEffect(() => {
@@ -157,6 +173,15 @@ export function LmsProvider({ children }: { children: React.ReactNode }) {
     }
   }, [theme]);
 
+  useEffect(() => {
+    document.documentElement.setAttribute('data-palette', palette);
+    try {
+      localStorage.setItem(PALETTE_KEY, palette);
+    } catch {
+      // ignore storage errors
+    }
+  }, [palette]);
+
   const dismissToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((item) => item.id !== id));
   }, []);
@@ -174,6 +199,10 @@ export function LmsProvider({ children }: { children: React.ReactNode }) {
 
   const toggleTheme = useCallback(() => {
     setTheme((prev) => (prev === 'light' ? 'dark' : 'light'));
+  }, []);
+
+  const setPalette = useCallback((next: PaletteId) => {
+    setPaletteState(next);
   }, []);
 
   const isLessonCompleted = useCallback(
@@ -589,8 +618,10 @@ export function LmsProvider({ children }: { children: React.ReactNode }) {
     () => ({
       state,
       theme,
+      palette,
       toasts,
       toggleTheme,
+      setPalette,
       dismissToast,
       pushToast,
       isLessonCompleted,
@@ -617,8 +648,10 @@ export function LmsProvider({ children }: { children: React.ReactNode }) {
     [
       state,
       theme,
+      palette,
       toasts,
       toggleTheme,
+      setPalette,
       dismissToast,
       pushToast,
       isLessonCompleted,

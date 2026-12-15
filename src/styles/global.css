@@ -184,6 +184,57 @@ button {
   border-color: var(--border-strong);
 }
 
+/* 3-Dot Palette Switcher */
+.palette-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 44px;
+  padding: 0 0.45rem;
+  border-radius: var(--radius-full);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  flex-shrink: 0;
+}
+
+.palette-swatch {
+  position: relative;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-full);
+  background: transparent;
+  display: grid;
+  place-items: center;
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.palette-swatch:hover {
+  transform: scale(1.12);
+}
+
+.palette-swatch:active {
+  transform: scale(0.94);
+}
+
+.palette-swatch-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: var(--radius-full);
+  display: block;
+  box-shadow: inset 0 0 0 1px oklch(1 0 0 / 0.28);
+  transition: box-shadow var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+}
+
+.palette-swatch.active .palette-swatch-dot {
+  transform: scale(1.06);
+  box-shadow:
+    inset 0 0 0 1px oklch(1 0 0 / 0.35),
+    0 0 0 2px var(--bg-surface),
+    0 0 0 4px var(--swatch-ring, var(--accent-primary));
+}
+
 /* Buttons */
 .btn {
   display: inline-flex;
@@ -697,9 +748,9 @@ button {
 .video-stage {
   border-radius: var(--radius-lg);
   overflow: hidden;
-  background: #0d1520;
-  color: #f1f5f9;
-  border: 1px solid #223042;
+  background: var(--stage-bg);
+  color: var(--stage-text);
+  border: 1px solid var(--stage-border);
   box-shadow: var(--shadow-md);
 }
 
@@ -707,8 +758,9 @@ button {
   min-height: 310px;
   padding: clamp(1.25rem, 3vw, 2rem);
   background:
-    radial-gradient(circle at 88% 18%, rgba(45, 212, 191, 0.18), transparent 42%),
-    linear-gradient(155deg, #101926 0%, #0b111a 100%);
+    radial-gradient(circle at 88% 18%, var(--stage-glow), transparent 44%),
+    radial-gradient(circle at 12% 92%, var(--stage-glow-b), transparent 40%),
+    linear-gradient(155deg, var(--stage-bg) 0%, var(--stage-bg-deep) 100%);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -723,14 +775,14 @@ button {
 }
 
 .video-code-box {
-  background: rgba(7, 10, 15, 0.85);
-  border: 1px solid rgba(148, 163, 184, 0.2);
+  background: var(--stage-code-bg);
+  border: 1px solid var(--stage-code-border);
   border-radius: var(--radius-md);
   padding: 0.9rem 1rem;
   font-family: var(--font-mono);
   font-size: 0.78rem;
   line-height: 1.55;
-  color: #d7e4f2;
+  color: var(--stage-code-text);
   max-width: 100%;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -740,8 +792,8 @@ button {
 
 .video-controls {
   padding: 0.9rem 1.25rem;
-  background: #0a1018;
-  border-top: 1px solid rgba(148, 163, 184, 0.15);
+  background: var(--stage-controls-bg);
+  border-top: 1px solid var(--stage-code-border);
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
@@ -755,7 +807,7 @@ button {
 
 .scrubber {
   flex: 1;
-  accent-color: #2dd4bf;
+  accent-color: var(--stage-accent);
   cursor: pointer;
 }
 
@@ -778,8 +830,8 @@ button {
 
 /* Live Subtitles (CC) Bar & Audio Controls */
 .subtitle-bar {
-  background: rgba(7, 12, 20, 0.78);
-  border: 1px solid rgba(148, 163, 184, 0.24);
+  background: var(--stage-panel-bg);
+  border: 1px solid var(--stage-code-border);
   border-radius: var(--radius-md);
   padding: 0.75rem 0.95rem;
   backdrop-filter: blur(8px);
@@ -792,8 +844,8 @@ button {
 }
 
 .subtitle-bar.speaking {
-  border-color: rgba(45, 212, 191, 0.55);
-  box-shadow: 0 0 0 1px rgba(45, 212, 191, 0.16), 0 8px 24px rgba(0, 0, 0, 0.24);
+  border-color: var(--stage-accent-border);
+  box-shadow: 0 0 0 1px var(--stage-accent-soft), 0 8px 24px rgba(0, 0, 0, 0.26);
 }
 
 .subtitle-bar-head {
@@ -811,7 +863,7 @@ button {
   gap: 0.4rem;
   font-size: 0.76rem;
   font-weight: 700;
-  color: #5eead4;
+  color: var(--stage-accent);
   letter-spacing: 0.01em;
   max-width: 100%;
 }
@@ -820,32 +872,32 @@ button {
   width: 7px;
   height: 7px;
   border-radius: 999px;
-  background: #64748b;
+  background: var(--stage-muted);
   flex-shrink: 0;
   transition: background var(--dur-fast) var(--ease-out);
 }
 
 .speaking-pulse-dot.active {
-  background: #2dd4bf;
-  box-shadow: 0 0 0 0 rgba(45, 212, 191, 0.7);
+  background: var(--stage-accent);
+  box-shadow: 0 0 0 0 color-mix(in oklch, var(--stage-accent) 70%, transparent);
   animation: speakingPulse 1.4s ease-out infinite;
 }
 
 @keyframes speakingPulse {
   0% {
-    box-shadow: 0 0 0 0 rgba(45, 212, 191, 0.7);
+    box-shadow: 0 0 0 0 color-mix(in oklch, var(--stage-accent) 70%, transparent);
   }
   70% {
-    box-shadow: 0 0 0 7px rgba(45, 212, 191, 0);
+    box-shadow: 0 0 0 7px color-mix(in oklch, var(--stage-accent) 0%, transparent);
   }
   100% {
-    box-shadow: 0 0 0 0 rgba(45, 212, 191, 0);
+    box-shadow: 0 0 0 0 color-mix(in oklch, var(--stage-accent) 0%, transparent);
   }
 }
 
 .subtitle-meta {
   font-size: 0.73rem;
-  color: #94a3b8;
+  color: var(--stage-muted);
   font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -857,7 +909,7 @@ button {
   margin: 0;
   font-size: clamp(0.88rem, 0.84rem + 0.2vw, 0.98rem);
   line-height: 1.5;
-  color: #f8fafc;
+  color: var(--stage-text);
   font-weight: 500;
   overflow-wrap: break-word;
 }
@@ -884,9 +936,9 @@ button {
   min-height: 34px;
   padding: 0.3rem 0.65rem;
   border-radius: 8px;
-  border: 1px solid rgba(148, 163, 184, 0.28);
-  background: rgba(15, 23, 42, 0.72);
-  color: #cbd5e1;
+  border: 1px solid var(--stage-code-border);
+  background: var(--stage-panel-bg);
+  color: var(--stage-code-text);
   font-size: 0.78rem;
   font-weight: 600;
   white-space: nowrap;
@@ -894,14 +946,14 @@ button {
 }
 
 .player-pill-btn:hover {
-  border-color: rgba(45, 212, 191, 0.55);
-  color: #f8fafc;
+  border-color: var(--stage-accent-border);
+  color: var(--stage-text);
 }
 
 .player-pill-btn.active {
-  border-color: #2dd4bf;
-  background: rgba(45, 212, 191, 0.16);
-  color: #ccfbf1;
+  border-color: var(--stage-accent);
+  background: var(--stage-accent-soft);
+  color: var(--stage-text);
 }
 
 .player-voice-select {
@@ -910,9 +962,9 @@ button {
   min-width: 0;
   padding: 0.25rem 0.55rem;
   border-radius: 8px;
-  border: 1px solid rgba(148, 163, 184, 0.3);
-  background: #0f172a;
-  color: #e2e8f0;
+  border: 1px solid var(--stage-code-border);
+  background: var(--stage-bg);
+  color: var(--stage-code-text);
   font-size: 0.76rem;
   font-weight: 600;
   text-overflow: ellipsis;
@@ -920,7 +972,7 @@ button {
 }
 
 .player-voice-select:focus-visible {
-  outline: 2px solid #2dd4bf;
+  outline: 2px solid var(--stage-accent);
   outline-offset: 2px;
 }
 
@@ -1022,12 +1074,12 @@ button {
   border-radius: var(--radius-xl);
   padding: clamp(1.35rem, 3.8vw, 2.5rem);
   background:
-    radial-gradient(circle at 12% 14%, rgba(15, 118, 110, 0.13), transparent 44%),
-    radial-gradient(circle at 88% 86%, rgba(194, 109, 31, 0.14), transparent 46%),
-    linear-gradient(135deg, #fffefb 0%, #f9f5eb 100%);
-  color: #14191f;
-  border: 2px solid #0f766e;
-  box-shadow: var(--shadow-lg), inset 0 0 0 6px rgba(15, 118, 110, 0.08);
+    radial-gradient(circle at 12% 14%, var(--cert-glow-a), transparent 44%),
+    radial-gradient(circle at 88% 86%, var(--cert-glow-b), transparent 46%),
+    linear-gradient(135deg, var(--cert-paper-a) 0%, var(--cert-paper-b) 100%);
+  color: var(--cert-ink);
+  border: 2px solid var(--cert-accent);
+  box-shadow: var(--shadow-lg), inset 0 0 0 6px var(--cert-ring);
   overflow: hidden;
   transform: rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
   transition: transform 220ms var(--ease-out), box-shadow 220ms var(--ease-out);
@@ -1042,7 +1094,7 @@ button {
   background: radial-gradient(
     420px circle at var(--sheen-x, 50%) var(--sheen-y, 50%),
     rgba(255, 255, 255, 0.58),
-    rgba(45, 212, 191, 0.14) 35%,
+    var(--cert-sheen) 35%,
     transparent 65%
   );
   transition: opacity 220ms var(--ease-out);
@@ -1062,8 +1114,8 @@ button {
 .certificate-inner {
   position: relative;
   z-index: 1;
-  border: 1px solid rgba(15, 118, 110, 0.35);
-  outline: 1px dashed rgba(15, 118, 110, 0.32);
+  border: 1px solid var(--cert-border);
+  outline: 1px dashed var(--cert-border);
   outline-offset: -8px;
   border-radius: var(--radius-lg);
   padding: clamp(1.25rem, 3vw, 2.25rem);
@@ -1151,7 +1203,7 @@ button {
 .eq-bar {
   width: 2.5px;
   border-radius: 2px;
-  background: #5eead4;
+  background: var(--stage-accent);
   transform-origin: bottom;
   animation: eqPulse 780ms ease-in-out infinite alternate;
 }
@@ -1299,7 +1351,7 @@ dialog.cmd-dialog[open] {
 }
 
 dialog.cmd-dialog::backdrop {
-  background: oklch(0.1 0.01 250 / 0.56);
+  background: oklch(0.08 0.01 45 / 0.6);
   backdrop-filter: blur(4px);
 }
 
@@ -1451,7 +1503,7 @@ dialog.cmd-dialog::backdrop {
   height: 36px;
   border-radius: var(--radius-full);
   border: 1px solid oklch(1 0 0 / 0.18);
-  background: oklch(0.16 0.015 250 / 0.72);
+  background: oklch(0.14 0.012 45 / 0.74);
   color: #f8fafc;
   backdrop-filter: blur(6px);
   display: grid;
@@ -1907,6 +1959,62 @@ dialog.cmd-dialog::backdrop {
   }
 }
 
+@media (max-width: 480px) {
+  .site-header .container {
+    padding-inline: 0.75rem;
+  }
+  .header-inner {
+    min-height: 60px;
+    gap: 0.4rem;
+  }
+  .brand {
+    gap: 0.45rem;
+    font-size: 0.96rem;
+  }
+  .brand-mark {
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+  }
+  .brand-sub {
+    font-size: 0.64rem;
+  }
+  .header-actions {
+    gap: 0.3rem;
+  }
+  .cmd-trigger {
+    min-height: 36px;
+    padding: 0 0.5rem;
+  }
+  .progress-pill {
+    min-height: 36px;
+    padding: 0.25rem 0.5rem;
+    gap: 0.3rem;
+    font-size: 0.78rem;
+  }
+  .header-auth-btn {
+    min-height: 36px;
+    padding-inline: 0.48rem;
+  }
+  .palette-switcher {
+    min-height: 36px;
+    padding: 0 0.3rem;
+    gap: 0.15rem;
+  }
+  .palette-swatch {
+    width: 22px;
+    height: 22px;
+  }
+  .palette-swatch-dot {
+    width: 12px;
+    height: 12px;
+  }
+  .icon-btn {
+    width: 36px;
+    height: 36px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -1917,7 +2025,7 @@ dialog.cmd-dialog::backdrop {
   }
   .speaking-pulse-dot.active {
     animation: none !important;
-    box-shadow: 0 0 0 3px rgba(45, 212, 191, 0.28);
+    box-shadow: 0 0 0 3px var(--stage-accent-soft);
   }
 }
 

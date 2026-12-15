@@ -1,5 +1,5 @@
 :root {
-  color-scheme: light dark;
+  color-scheme: dark light;
 
   /* Spacing & radius scale */
   --space-1: 0.25rem;
@@ -27,81 +27,325 @@
   --step-h2: clamp(1.4rem, 1.15rem + 1.1vw, 2.05rem);
   --step-h3: clamp(1.125rem, 1.02rem + 0.5vw, 1.35rem);
 
-  /* Light theme — OKLCH warm editorial paper + deep emerald ink (WCAG AAA/AA) */
-  --bg-canvas: oklch(0.972 0.007 85);
-  --bg-surface: oklch(0.998 0.002 85);
-  --bg-elevated: oklch(0.988 0.005 85);
-  --bg-subtle: oklch(0.942 0.009 85);
-  --bg-code: oklch(0.185 0.018 250);
-
-  --surface-highlight: inset 0 1px 0 oklch(1 0 0 / 0.85);
-  --hero-glow-a: oklch(0.62 0.12 178 / 0.13);
-  --hero-glow-b: oklch(0.72 0.14 68 / 0.12);
-  --grid-dot: oklch(0.24 0.015 250 / 0.07);
-
-  --text-primary: oklch(0.205 0.016 250);
-  --text-secondary: oklch(0.395 0.018 250);
-  --text-muted: oklch(0.515 0.016 250);
-  --text-on-accent: oklch(0.995 0.004 180);
-
-  --border-subtle: oklch(0.895 0.011 85);
-  --border-strong: oklch(0.815 0.014 85);
-
-  --accent-primary: oklch(0.505 0.112 178);
-  --accent-primary-hover: oklch(0.445 0.108 178);
-  --accent-soft: oklch(0.948 0.028 178);
-  --accent-soft-border: oklch(0.825 0.062 178);
-
-  --warm-accent: oklch(0.585 0.145 55);
-  --warm-soft: oklch(0.955 0.032 68);
-
-  --status-success: oklch(0.515 0.145 148);
-  --status-success-bg: oklch(0.955 0.034 148);
-  --status-danger: oklch(0.525 0.195 16);
-  --status-danger-bg: oklch(0.962 0.026 16);
-  --status-info: oklch(0.505 0.175 258);
-  --status-info-bg: oklch(0.955 0.028 258);
-
-  --shadow-sm: 0 1px 2px oklch(0.2 0.015 250 / 0.05), 0 1px 3px oklch(0.2 0.015 250 / 0.03);
-  --shadow-md: 0 12px 28px -10px oklch(0.2 0.015 250 / 0.1), 0 2px 6px oklch(0.2 0.015 250 / 0.04);
-  --shadow-lg: 0 24px 52px -18px oklch(0.2 0.015 250 / 0.16);
-
   /* Motion tokens (60/120 FPS curves) */
   --ease-out: cubic-bezier(0.2, 0, 0, 1);
   --ease-spring: cubic-bezier(0.22, 1.28, 0.36, 1);
   --dur-fast: 140ms;
   --dur-med: 240ms;
   --dur-slow: 360ms;
+
+  /* =========================================================================
+     PALETTE 1 (DEFAULT): TERRACOTTA — Archival Cream & Copper Ink (Light)
+     ========================================================================= */
+  --bg-canvas: oklch(0.974 0.011 78);
+  --bg-surface: oklch(0.998 0.004 78);
+  --bg-elevated: oklch(0.988 0.008 78);
+  --bg-subtle: oklch(0.938 0.015 74);
+  --bg-code: oklch(0.172 0.014 42);
+
+  --surface-highlight: inset 0 1px 0 oklch(1 0 0 / 0.88);
+  --hero-glow-a: oklch(0.62 0.175 30 / 0.14);
+  --hero-glow-b: oklch(0.75 0.145 78 / 0.16);
+  --grid-dot: oklch(0.24 0.02 42 / 0.075);
+
+  --text-primary: oklch(0.20 0.018 42);
+  --text-secondary: oklch(0.385 0.02 44);
+  --text-muted: oklch(0.50 0.018 48);
+  --text-on-accent: oklch(0.995 0.004 78);
+
+  --border-subtle: oklch(0.892 0.016 74);
+  --border-strong: oklch(0.805 0.022 68);
+
+  --accent-primary: oklch(0.55 0.185 28);
+  --accent-primary-hover: oklch(0.49 0.185 28);
+  --accent-soft: oklch(0.955 0.028 34);
+  --accent-soft-border: oklch(0.825 0.082 32);
+
+  --warm-accent: oklch(0.54 0.145 68);
+  --warm-soft: oklch(0.96 0.032 78);
+
+  --status-success: oklch(0.495 0.145 148);
+  --status-success-bg: oklch(0.955 0.034 148);
+  --status-danger: oklch(0.515 0.195 18);
+  --status-danger-bg: oklch(0.962 0.026 18);
+  --status-info: oklch(0.505 0.175 258);
+  --status-info-bg: oklch(0.955 0.028 258);
+
+  --shadow-sm: 0 1px 2px oklch(0.2 0.02 42 / 0.05), 0 1px 3px oklch(0.2 0.02 42 / 0.03);
+  --shadow-md: 0 12px 28px -10px oklch(0.2 0.02 42 / 0.11), 0 2px 6px oklch(0.2 0.02 42 / 0.04);
+  --shadow-lg: 0 24px 52px -18px oklch(0.2 0.02 42 / 0.17);
+
+  /* Cinema Video Stage (always dark cinema surface, harmonized to Terracotta) */
+  --stage-bg: oklch(0.152 0.014 42);
+  --stage-bg-deep: oklch(0.118 0.012 45);
+  --stage-controls-bg: oklch(0.125 0.012 44);
+  --stage-border: oklch(0.285 0.022 40);
+  --stage-panel-bg: oklch(0.128 0.014 42 / 0.84);
+  --stage-code-bg: oklch(0.105 0.012 45 / 0.88);
+  --stage-code-border: oklch(0.85 0.02 68 / 0.18);
+  --stage-code-text: oklch(0.92 0.014 75);
+  --stage-text: oklch(0.965 0.008 75);
+  --stage-muted: oklch(0.72 0.016 62);
+  --stage-accent: oklch(0.73 0.18 32);
+  --stage-accent-soft: oklch(0.73 0.18 32 / 0.18);
+  --stage-accent-border: oklch(0.73 0.18 32 / 0.56);
+  --stage-glow: oklch(0.69 0.185 32 / 0.22);
+  --stage-glow-b: oklch(0.80 0.145 78 / 0.13);
+
+  /* Editorial Certificate Tokens (Archival Ivory & Terracotta/Gold, printable) */
+  --cert-paper-a: #fffdf8;
+  --cert-paper-b: #f8f0e2;
+  --cert-ink: #1f1714;
+  --cert-accent: #b83d1d;
+  --cert-gold: #b97c14;
+  --cert-border: rgba(184, 61, 29, 0.34);
+  --cert-ring: rgba(184, 61, 29, 0.08);
+  --cert-glow-a: rgba(184, 61, 29, 0.13);
+  --cert-glow-b: rgba(185, 124, 20, 0.16);
+  --cert-sheen: rgba(235, 134, 78, 0.16);
 }
 
-[data-theme='dark'] {
-  /* Dark theme — OKLCH deep slate graphite + luminous teal + crisp layer separation */
-  --bg-canvas: oklch(0.155 0.014 252);
-  --bg-surface: oklch(0.205 0.017 250);
-  --bg-elevated: oklch(0.242 0.02 248);
-  --bg-subtle: oklch(0.268 0.021 248);
-  --bg-code: oklch(0.132 0.014 252);
+/* =========================================================================
+   PALETTE 1 (DEFAULT): TERRACOTTA — Obsidian & Terracotta Copper (Dark)
+   ========================================================================= */
+[data-theme='dark'],
+[data-theme='dark'][data-palette='terracotta'] {
+  --bg-canvas: oklch(0.148 0.012 45);
+  --bg-surface: oklch(0.195 0.014 42);
+  --bg-elevated: oklch(0.235 0.016 40);
+  --bg-subtle: oklch(0.268 0.018 42);
+  --bg-code: oklch(0.122 0.012 45);
 
   --surface-highlight: inset 0 1px 0 oklch(1 0 0 / 0.065);
-  --hero-glow-a: oklch(0.76 0.135 178 / 0.16);
-  --hero-glow-b: oklch(0.74 0.15 65 / 0.11);
-  --grid-dot: oklch(0.95 0.01 250 / 0.055);
+  --hero-glow-a: oklch(0.69 0.185 32 / 0.20);
+  --hero-glow-b: oklch(0.80 0.145 78 / 0.14);
+  --grid-dot: oklch(0.95 0.012 75 / 0.055);
 
-  --text-primary: oklch(0.955 0.008 240);
-  --text-secondary: oklch(0.795 0.016 245);
-  --text-muted: oklch(0.645 0.018 248);
-  --text-on-accent: oklch(0.145 0.025 182);
+  --text-primary: oklch(0.958 0.01 75);
+  --text-secondary: oklch(0.80 0.014 68);
+  --text-muted: oklch(0.655 0.016 60);
+  --text-on-accent: oklch(0.14 0.016 42);
 
-  --border-subtle: oklch(0.305 0.022 250);
-  --border-strong: oklch(0.395 0.026 248);
+  --border-subtle: oklch(0.295 0.018 42);
+  --border-strong: oklch(0.39 0.022 42);
 
-  --accent-primary: oklch(0.805 0.135 178);
-  --accent-primary-hover: oklch(0.865 0.125 178);
-  --accent-soft: oklch(0.805 0.135 178 / 0.13);
-  --accent-soft-border: oklch(0.805 0.135 178 / 0.34);
+  --accent-primary: oklch(0.69 0.185 32);
+  --accent-primary-hover: oklch(0.75 0.175 34);
+  --accent-soft: oklch(0.69 0.185 32 / 0.15);
+  --accent-soft-border: oklch(0.69 0.185 32 / 0.38);
 
-  --warm-accent: oklch(0.795 0.155 72);
-  --warm-soft: oklch(0.795 0.155 72 / 0.15);
+  --warm-accent: oklch(0.80 0.145 78);
+  --warm-soft: oklch(0.80 0.145 78 / 0.15);
+
+  --status-success: oklch(0.79 0.155 148);
+  --status-success-bg: oklch(0.79 0.155 148 / 0.14);
+  --status-danger: oklch(0.735 0.18 18);
+  --status-danger-bg: oklch(0.735 0.18 18 / 0.16);
+  --status-info: oklch(0.755 0.145 255);
+  --status-info-bg: oklch(0.755 0.145 255 / 0.15);
+
+  --shadow-sm: 0 1px 2px oklch(0 0 0 / 0.38);
+  --shadow-md: 0 14px 32px -12px oklch(0 0 0 / 0.58);
+  --shadow-lg: 0 28px 60px -18px oklch(0 0 0 / 0.74);
+}
+
+/* =========================================================================
+   PALETTE 2: COBALT — Swiss Editorial Light & Electric Ultramarine
+   ========================================================================= */
+[data-palette='cobalt'] {
+  --bg-canvas: oklch(0.972 0.008 258);
+  --bg-surface: oklch(0.998 0.002 258);
+  --bg-elevated: oklch(0.986 0.006 258);
+  --bg-subtle: oklch(0.938 0.012 258);
+  --bg-code: oklch(0.165 0.022 265);
+
+  --hero-glow-a: oklch(0.56 0.21 260 / 0.14);
+  --hero-glow-b: oklch(0.76 0.19 132 / 0.15);
+  --grid-dot: oklch(0.22 0.025 265 / 0.075);
+
+  --text-primary: oklch(0.195 0.024 265);
+  --text-secondary: oklch(0.39 0.022 262);
+  --text-muted: oklch(0.51 0.02 260);
+  --text-on-accent: oklch(0.995 0.004 258);
+
+  --border-subtle: oklch(0.892 0.014 258);
+  --border-strong: oklch(0.805 0.022 258);
+
+  --accent-primary: oklch(0.50 0.215 260);
+  --accent-primary-hover: oklch(0.44 0.215 260);
+  --accent-soft: oklch(0.95 0.03 260);
+  --accent-soft-border: oklch(0.815 0.085 260);
+
+  --warm-accent: oklch(0.48 0.16 134);
+  --warm-soft: oklch(0.96 0.04 132);
+
+  --shadow-sm: 0 1px 2px oklch(0.18 0.025 265 / 0.05), 0 1px 3px oklch(0.18 0.025 265 / 0.03);
+  --shadow-md: 0 12px 28px -10px oklch(0.18 0.025 265 / 0.11), 0 2px 6px oklch(0.18 0.025 265 / 0.04);
+  --shadow-lg: 0 24px 52px -18px oklch(0.18 0.025 265 / 0.17);
+
+  --stage-bg: oklch(0.15 0.022 265);
+  --stage-bg-deep: oklch(0.115 0.02 266);
+  --stage-controls-bg: oklch(0.122 0.02 265);
+  --stage-border: oklch(0.29 0.032 264);
+  --stage-panel-bg: oklch(0.125 0.022 265 / 0.84);
+  --stage-code-bg: oklch(0.105 0.02 266 / 0.88);
+  --stage-code-border: oklch(0.85 0.025 258 / 0.18);
+  --stage-code-text: oklch(0.92 0.014 255);
+  --stage-text: oklch(0.965 0.008 255);
+  --stage-muted: oklch(0.72 0.02 258);
+  --stage-accent: oklch(0.72 0.19 258);
+  --stage-accent-soft: oklch(0.72 0.19 258 / 0.20);
+  --stage-accent-border: oklch(0.72 0.19 258 / 0.56);
+  --stage-glow: oklch(0.66 0.20 258 / 0.24);
+  --stage-glow-b: oklch(0.84 0.21 132 / 0.12);
+
+  --cert-paper-a: #fdfeff;
+  --cert-paper-b: #f1f4fb;
+  --cert-ink: #14192b;
+  --cert-accent: #2452c7;
+  --cert-gold: #4e8a16;
+  --cert-border: rgba(36, 82, 199, 0.34);
+  --cert-ring: rgba(36, 82, 199, 0.08);
+  --cert-glow-a: rgba(36, 82, 199, 0.12);
+  --cert-glow-b: rgba(132, 204, 22, 0.14);
+  --cert-sheen: rgba(96, 152, 255, 0.16);
+}
+
+/* =========================================================================
+   PALETTE 2: COBALT — Deep Swiss Midnight + Electric Cobalt + Acid Lime (Dark)
+   ========================================================================= */
+[data-theme='dark'][data-palette='cobalt'] {
+  --bg-canvas: oklch(0.15 0.02 265);
+  --bg-surface: oklch(0.198 0.024 264);
+  --bg-elevated: oklch(0.24 0.028 263);
+  --bg-subtle: oklch(0.275 0.03 263);
+  --bg-code: oklch(0.122 0.02 266);
+
+  --surface-highlight: inset 0 1px 0 oklch(1 0 0 / 0.07);
+  --hero-glow-a: oklch(0.66 0.20 258 / 0.23);
+  --hero-glow-b: oklch(0.84 0.21 132 / 0.13);
+  --grid-dot: oklch(0.95 0.012 258 / 0.055);
+
+  --text-primary: oklch(0.958 0.008 255);
+  --text-secondary: oklch(0.80 0.018 258);
+  --text-muted: oklch(0.655 0.022 260);
+  --text-on-accent: oklch(0.12 0.02 265);
+
+  --border-subtle: oklch(0.30 0.03 264);
+  --border-strong: oklch(0.395 0.036 263);
+
+  --accent-primary: oklch(0.66 0.20 258);
+  --accent-primary-hover: oklch(0.72 0.19 258);
+  --accent-soft: oklch(0.66 0.20 258 / 0.17);
+  --accent-soft-border: oklch(0.66 0.20 258 / 0.40);
+
+  --warm-accent: oklch(0.84 0.21 132);
+  --warm-soft: oklch(0.84 0.21 132 / 0.15);
+
+  --status-success: oklch(0.82 0.17 145);
+  --status-success-bg: oklch(0.82 0.17 145 / 0.14);
+  --status-danger: oklch(0.745 0.18 18);
+  --status-danger-bg: oklch(0.745 0.18 18 / 0.16);
+  --status-info: oklch(0.76 0.15 245);
+  --status-info-bg: oklch(0.76 0.15 245 / 0.16);
+
+  --shadow-sm: 0 1px 2px oklch(0 0 0 / 0.38);
+  --shadow-md: 0 14px 32px -12px oklch(0 0 0 / 0.58);
+  --shadow-lg: 0 28px 60px -18px oklch(0 0 0 / 0.74);
+}
+
+/* =========================================================================
+   PALETTE 3: EMERALD — Botanical Paper + Deep Emerald + Amber (Light)
+   ========================================================================= */
+[data-palette='emerald'] {
+  --bg-canvas: oklch(0.972 0.008 158);
+  --bg-surface: oklch(0.998 0.002 158);
+  --bg-elevated: oklch(0.988 0.006 158);
+  --bg-subtle: oklch(0.94 0.011 158);
+  --bg-code: oklch(0.172 0.018 178);
+
+  --hero-glow-a: oklch(0.62 0.13 168 / 0.14);
+  --hero-glow-b: oklch(0.74 0.15 68 / 0.13);
+  --grid-dot: oklch(0.22 0.018 175 / 0.07);
+
+  --text-primary: oklch(0.20 0.018 175);
+  --text-secondary: oklch(0.39 0.018 175);
+  --text-muted: oklch(0.51 0.016 175);
+  --text-on-accent: oklch(0.995 0.004 175);
+
+  --border-subtle: oklch(0.895 0.012 162);
+  --border-strong: oklch(0.812 0.016 162);
+
+  --accent-primary: oklch(0.505 0.125 168);
+  --accent-primary-hover: oklch(0.445 0.12 168);
+  --accent-soft: oklch(0.952 0.028 168);
+  --accent-soft-border: oklch(0.82 0.068 168);
+
+  --warm-accent: oklch(0.54 0.145 64);
+  --warm-soft: oklch(0.96 0.032 72);
+
+  --shadow-sm: 0 1px 2px oklch(0.18 0.02 175 / 0.05), 0 1px 3px oklch(0.18 0.02 175 / 0.03);
+  --shadow-md: 0 12px 28px -10px oklch(0.18 0.02 175 / 0.1), 0 2px 6px oklch(0.18 0.02 175 / 0.04);
+  --shadow-lg: 0 24px 52px -18px oklch(0.18 0.02 175 / 0.16);
+
+  --stage-bg: oklch(0.15 0.018 178);
+  --stage-bg-deep: oklch(0.118 0.016 178);
+  --stage-controls-bg: oklch(0.124 0.016 178);
+  --stage-border: oklch(0.285 0.026 176);
+  --stage-panel-bg: oklch(0.126 0.018 178 / 0.84);
+  --stage-code-bg: oklch(0.105 0.016 178 / 0.88);
+  --stage-code-border: oklch(0.85 0.02 170 / 0.18);
+  --stage-code-text: oklch(0.92 0.012 168);
+  --stage-text: oklch(0.965 0.008 168);
+  --stage-muted: oklch(0.72 0.016 172);
+  --stage-accent: oklch(0.80 0.145 168);
+  --stage-accent-soft: oklch(0.80 0.145 168 / 0.18);
+  --stage-accent-border: oklch(0.80 0.145 168 / 0.56);
+  --stage-glow: oklch(0.79 0.145 168 / 0.21);
+  --stage-glow-b: oklch(0.80 0.155 72 / 0.12);
+
+  --cert-paper-a: #fffefb;
+  --cert-paper-b: #f4f7f2;
+  --cert-ink: #141f1c;
+  --cert-accent: #0f766e;
+  --cert-gold: #c26d1f;
+  --cert-border: rgba(15, 118, 110, 0.34);
+  --cert-ring: rgba(15, 118, 110, 0.08);
+  --cert-glow-a: rgba(15, 118, 110, 0.13);
+  --cert-glow-b: rgba(194, 109, 31, 0.14);
+  --cert-sheen: rgba(45, 212, 191, 0.15);
+}
+
+/* =========================================================================
+   PALETTE 3: EMERALD — Deep Forest Slate + Luminous Emerald + Amber (Dark)
+   ========================================================================= */
+[data-theme='dark'][data-palette='emerald'] {
+  --bg-canvas: oklch(0.15 0.016 178);
+  --bg-surface: oklch(0.198 0.02 176);
+  --bg-elevated: oklch(0.238 0.022 174);
+  --bg-subtle: oklch(0.27 0.024 174);
+  --bg-code: oklch(0.124 0.016 178);
+
+  --surface-highlight: inset 0 1px 0 oklch(1 0 0 / 0.065);
+  --hero-glow-a: oklch(0.79 0.145 168 / 0.18);
+  --hero-glow-b: oklch(0.80 0.155 72 / 0.12);
+  --grid-dot: oklch(0.95 0.01 168 / 0.055);
+
+  --text-primary: oklch(0.955 0.008 165);
+  --text-secondary: oklch(0.798 0.016 170);
+  --text-muted: oklch(0.65 0.018 172);
+  --text-on-accent: oklch(0.14 0.025 174);
+
+  --border-subtle: oklch(0.298 0.024 175);
+  --border-strong: oklch(0.392 0.028 174);
+
+  --accent-primary: oklch(0.79 0.145 168);
+  --accent-primary-hover: oklch(0.845 0.135 168);
+  --accent-soft: oklch(0.79 0.145 168 / 0.14);
+  --accent-soft-border: oklch(0.79 0.145 168 / 0.36);
+
+  --warm-accent: oklch(0.80 0.155 72);
+  --warm-soft: oklch(0.80 0.155 72 / 0.15);
 
   --status-success: oklch(0.805 0.165 148);
   --status-success-bg: oklch(0.805 0.165 148 / 0.13);
@@ -110,7 +354,7 @@
   --status-info: oklch(0.755 0.145 255);
   --status-info-bg: oklch(0.755 0.145 255 / 0.15);
 
-  --shadow-sm: 0 1px 2px oklch(0 0 0 / 0.35);
-  --shadow-md: 0 14px 32px -12px oklch(0 0 0 / 0.55);
+  --shadow-sm: 0 1px 2px oklch(0 0 0 / 0.36);
+  --shadow-md: 0 14px 32px -12px oklch(0 0 0 / 0.56);
   --shadow-lg: 0 28px 60px -18px oklch(0 0 0 / 0.72);
 }
