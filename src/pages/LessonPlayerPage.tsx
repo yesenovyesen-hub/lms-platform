@@ -1,0 +1,591 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import {
+  ArrowLeft,
+  ArrowRight,
+  BookOpen,
+  Check,
+  CheckCircle2,
+  ClipboardCheck,
+  Copy,
+  FileText,
+  Lock,
+  Pause,
+  Play,
+  RotateCcw,
+  RotateCw,
+  StickyNote,
+} from 'lucide-react';
+import { ProgressBar } from '../components/ProgressBar';
+import { useLms } from '../context/LmsContext';
+import { getCourseById, getLessonById } from '../data/courses';
+
+function formatTime(totalSec: number): string {
+  const safe = Math.max(0, Math.floor(totalSec));
+  const mins = Math.floor(safe / 60);
+  const secs = safe % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+export function LessonPlayerPage() {
+  const { courseId, lessonId } = useParams();
+  const course = courseId ? getCourseById(courseId) : undefined;
+  const lesson = course && lessonId ? getLessonById(course, lessonId) : undefined;
+
+  const {
+    state,
+    isLessonCompleted,
+    isLessonUnlocked,
+    getCourseProgress,
+    saveLessonNote,
+    markLastVisited,
+  } = useLms();
+
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [currentSec, setCurrentSec] = useState(0);
+  const [speed, setSpeed] = useState(1);
+  const [activeTab, setActiveTab] = useState<'summary' | 'notes'>('summary');
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    setIsPlaying(false);
+    setCurrentSec(0);
+    setCopied(false);
+  }, [courseId, lessonId]);
+
+  const unlocked = course && lesson ? isLessonUnlocked(course, lesson.id) : false;
+
+  useEffect(() => {
+    if (course && lesson && unlocked) {
+      markLastVisited(course.id, lesson.id);
+    }
+  }, [course, lesson, markLastVisited, unlocked]);
+
+  useEffect(() => {
+    if (!isPlaying || !lesson) return;
+    const interval = window.setInterval(() => {
+      setCurrentSec((prev) => {
+        if (prev + speed >= lesson.videoDurationSec) {
+          setIsPlaying(false);
+          return lesson.videoDurationSec;
+        }
+        return prev + speed;
+      });
+    }, 1000);
+    return () => window.clearInterval(interval);
+  }, [isPlaying, lesson, speed]);
+
+  const currentChapter = useMemo(() => {
+    if (!lesson) return null;
+    let active = lesson.chapters[0];
+    for (const ch of lesson.chapters) {
+      if (currentSec >= ch.timeSec) active = ch;
+    }
+    return active;
+  }, [currentSec, lesson]);
+
+  if (!course || !lesson) {
+    return (
+      <section className="card" style={{ padding: '2.5rem', textAlign: 'center' }}>
+        <h1 className="section-title">Урок не найден</h1>
+        <p className="text-muted">Проверьте ссылку или выберите курс из каталога.</p>
+        <Link to="/catalog" className="btn btn-primary">
+          В каталог курсов
+        </Link>
+      </section>
+    );
+  }
+
+  const lessonIndex = course.lessons.findIndex((l) => l.id === lesson.id);
+  const prevLesson = lessonIndex > 0 ? course.lessons[lessonIndex - 1] : null;
+  const nextLesson = lessonIndex < course.lessons.length - 1 ? course.lessons[lessonIndex + 1] : null;
+  const completed = isLessonCompleted(lesson.id);
+  const progress = getCourseProgress(course);
+  const noteText = state.lessonNotes[lesson.id] ?? '';
+
+  if (!unlocked) {
+    return (
+      <div style={{ maxWidth: 680, marginInline: 'auto' }}>
+        <section
+          className="card"
+          style={{
+            padding: 'clamp(1.75rem, 4vw, 2.75rem)',
+            textAlign: 'center',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            gap: '1rem',
+          }}
+        >
+          <div
+            style={{
+              width: 56,
+              height: 56,
+              borderRadius: '16px',
+              background: 'var(--warm-soft)',
+              color: 'var(--warm-accent)',
+              display: 'grid',
+              placeItems: 'center',
+            }}
+          >
+            <Lock size={26} />
+          </div>
+          <h1 className="section-title">Урок {lesson.order} пока заблокирован</h1>
+          <p className="text-secondary" style={{ margin: 0, maxInlineSize: '50ch' }}>
+            Чтобы открыть «{lesson.title}», сначала сдайте интерактивный тест предыдущего урока
+            (порог прохождения — 70%).
+          </p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', justifyContent: 'center' }}>
+            {prevLesson && (
+              <Link
+                to={`/course/${course.id}/lesson/${prevLesson.id}/quiz`}
+                className="btn btn-primary"
+              >
+                <ClipboardCheck size={17} />
+                Пройти тест урока {prevLesson.order}
+              </Link>
+            )}
+            <Link to={`/course/${course.id}`} className="btn btn-secondary">
+              <ArrowLeft size={16} />
+              К программе курса
+            </Link>
+          </div>
+        </section>
+      </div>
+    );
+  }
+
+  const handleCopyCode = async () => {
+    if (!lesson.codeExample) return;
+    try {
+      await navigator.clipboard.writeText(lesson.codeExample.code);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // clipboard unavailable
+    }
+  };
+
+  return (
+    <div>
+      <nav className="breadcrumbs" aria-label="Хлебные крошки">
+        <Link to="/">Главная</Link>
+        <span>/</span>
+        <Link to="/catalog">Каталог</Link>
+        <span>/</span>
+        <Link to={`/course/${course.id}`}>{course.title}</Link>
+        <span>/</span>
+        <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>Урок {lesson.order}</span>
+      </nav>
+
+      <div className="player-layout">
+        {/* Main Lesson Column */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-6)' }}>
+          <div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem' }}>
+              <span className="badge badge-accent">{lesson.moduleTitle}</span>
+              <span className="badge badge-neutral tabular">{lesson.durationMin} мин</span>
+              {completed && (
+                <span className="badge badge-success">
+                  <CheckCircle2 size={13} />
+                  Урок пройден
+                </span>
+              )}
+            </div>
+            <h1 className="page-title" style={{ fontSize: 'clamp(1.45rem, 1.15rem + 1.2vw, 2.05rem)' }}>
+              Урок {lesson.order}. {lesson.title}
+            </h1>
+          </div>
+
+          {/* Interactive Video & Slide Player */}
+          <section className="video-stage" aria-label="Плеер урока">
+            <div className="video-canvas">
+              <div
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: '0.5rem',
+                }}
+              >
+                <span
+                  style={{
+                    fontSize: '0.78rem',
+                    fontWeight: 700,
+                    color: '#5eead4',
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.06em',
+                  }}
+                >
+                  Интерактивная видеолекция · {currentChapter?.label}
+                </span>
+                <span
+                  className="tabular"
+                  style={{
+                    fontSize: '0.78rem',
+                    padding: '0.2rem 0.6rem',
+                    borderRadius: '999px',
+                    background: isPlaying ? 'rgba(45, 212, 191, 0.2)' : 'rgba(148, 163, 184, 0.16)',
+                    color: isPlaying ? '#5eead4' : '#cbd5e1',
+                    fontWeight: 700,
+                  }}
+                >
+                  {isPlaying ? '● Воспроизведение' : 'Пауза'} · {speed}x
+                </span>
+              </div>
+
+              {currentChapter && (
+                <div className="video-slide-grid">
+                  <div>
+                    <h2 style={{ margin: '0 0 0.75rem', fontSize: 'clamp(1.15rem, 1rem + 0.7vw, 1.45rem)', lineHeight: 1.25 }}>
+                      {currentChapter.slideTitle}
+                    </h2>
+                    <ul style={{ margin: 0, paddingLeft: '1.15rem', display: 'flex', flexDirection: 'column', gap: '0.45rem', color: '#cbd5e1', fontSize: '0.92rem' }}>
+                      {currentChapter.slidePoints.map((pt) => (
+                        <li key={pt}>{pt}</li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  {currentChapter.codePreview && (
+                    <pre className="video-code-box">
+                      <code>{currentChapter.codePreview}</code>
+                    </pre>
+                  )}
+                </div>
+              )}
+
+              {/* Chapter jump buttons */}
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
+                {lesson.chapters.map((ch) => {
+                  const isCurrent = currentChapter?.timeSec === ch.timeSec;
+                  return (
+                    <button
+                      key={ch.timeSec}
+                      type="button"
+                      onClick={() => setCurrentSec(ch.timeSec)}
+                      style={{
+                        border: `1px solid ${isCurrent ? '#2dd4bf' : 'rgba(148, 163, 184, 0.28)'}`,
+                        background: isCurrent ? 'rgba(45, 212, 191, 0.18)' : 'rgba(15, 23, 42, 0.6)',
+                        color: isCurrent ? '#ccfbf1' : '#cbd5e1',
+                        borderRadius: '999px',
+                        padding: '0.35rem 0.75rem',
+                        fontSize: '0.78rem',
+                        fontWeight: 600,
+                      }}
+                    >
+                      {ch.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="video-controls">
+              <div className="scrubber-row">
+                <span className="tabular" style={{ fontSize: '0.8rem', color: '#cbd5e1', minWidth: 42 }}>
+                  {formatTime(currentSec)}
+                </span>
+                <input
+                  type="range"
+                  className="scrubber"
+                  min={0}
+                  max={lesson.videoDurationSec}
+                  value={Math.min(lesson.videoDurationSec, Math.floor(currentSec))}
+                  onChange={(e) => setCurrentSec(Number(e.target.value))}
+                  aria-label="Шкала воспроизведения видео"
+                />
+                <span className="tabular" style={{ fontSize: '0.8rem', color: '#94a3b8', minWidth: 42 }}>
+                  {formatTime(lesson.videoDurationSec)}
+                </span>
+              </div>
+
+              <div className="controls-bar">
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={() => {
+                      if (currentSec >= lesson.videoDurationSec) setCurrentSec(0);
+                      setIsPlaying((p) => !p);
+                    }}
+                  >
+                    {isPlaying ? <Pause size={15} /> : <Play size={15} />}
+                    {isPlaying ? 'Пауза' : 'Смотреть'}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    style={{ color: '#cbd5e1' }}
+                    onClick={() => setCurrentSec((s) => Math.max(0, s - 15))}
+                    aria-label="Назад на 15 секунд"
+                  >
+                    <RotateCcw size={15} /> -15с
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    style={{ color: '#cbd5e1' }}
+                    onClick={() => setCurrentSec((s) => Math.min(lesson.videoDurationSec, s + 15))}
+                    aria-label="Вперёд на 15 секунд"
+                  >
+                    +15с <RotateCw size={15} />
+                  </button>
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                  {[1, 1.25, 1.5, 2].map((rate) => (
+                    <button
+                      key={rate}
+                      type="button"
+                      onClick={() => setSpeed(rate)}
+                      className="tabular"
+                      style={{
+                        border: '1px solid rgba(148,163,184,0.3)',
+                        background: speed === rate ? '#2dd4bf' : 'transparent',
+                        color: speed === rate ? '#06201e' : '#cbd5e1',
+                        borderRadius: '6px',
+                        padding: '0.25rem 0.5rem',
+                        fontSize: '0.78rem',
+                        fontWeight: 700,
+                      }}
+                    >
+                      {rate}x
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* Lesson Summary + Personal Notes Tabs */}
+          <section className="card" style={{ padding: 'clamp(1.25rem, 3vw, 1.75rem)' }}>
+            <div className="tab-bar" role="tablist">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'summary'}
+                className={`tab-btn ${activeTab === 'summary' ? 'active' : ''}`}
+                onClick={() => setActiveTab('summary')}
+              >
+                <FileText size={16} />
+                Конспект урока
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'notes'}
+                className={`tab-btn ${activeTab === 'notes' ? 'active' : ''}`}
+                onClick={() => setActiveTab('notes')}
+              >
+                <StickyNote size={16} />
+                Мои заметки {noteText.trim() ? '•' : ''}
+              </button>
+            </div>
+
+            {activeTab === 'summary' ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+                <p style={{ margin: 0, fontSize: '0.98rem', maxInlineSize: '70ch' }}>
+                  {lesson.summaryIntro}
+                </p>
+
+                <div>
+                  <h3 className="card-title" style={{ marginBottom: '0.65rem' }}>
+                    Ключевые тезисы для теста
+                  </h3>
+                  <ul
+                    style={{
+                      margin: 0,
+                      paddingLeft: '1.25rem',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '0.5rem',
+                    }}
+                    className="text-secondary"
+                  >
+                    {lesson.keyTakeaways.map((point) => (
+                      <li key={point}>{point}</li>
+                    ))}
+                  </ul>
+                </div>
+
+                {lesson.codeExample && (
+                  <div>
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '0.5rem',
+                        marginBottom: '0.5rem',
+                      }}
+                    >
+                      <span className="text-muted" style={{ fontSize: '0.84rem', fontWeight: 700 }}>
+                        {lesson.codeExample.caption} ({lesson.codeExample.language})
+                      </span>
+                      <button type="button" className="btn btn-ghost btn-sm" onClick={handleCopyCode}>
+                        {copied ? <Check size={14} /> : <Copy size={14} />}
+                        {copied ? 'Скопировано' : 'Копировать'}
+                      </button>
+                    </div>
+                    <pre className="code-block">
+                      <code>{lesson.codeExample.code}</code>
+                    </pre>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                <label
+                  htmlFor="lesson-note-area"
+                  className="text-secondary"
+                  style={{ fontSize: '0.9rem', fontWeight: 600 }}
+                >
+                  Записывайте важные мысли и команды — заметки автоматически сохраняются в вашем браузере.
+                </label>
+                <textarea
+                  id="lesson-note-area"
+                  className="field-textarea"
+                  style={{ minHeight: 160 }}
+                  value={noteText}
+                  onChange={(e) => saveLessonNote(lesson.id, e.target.value)}
+                  placeholder="Например: запомнить разницу между discriminated union и boolean-флагами..."
+                />
+                <div className="text-muted tabular" style={{ fontSize: '0.8rem' }}>
+                  Символов: {noteText.length} · Сохранено локально
+                </div>
+              </div>
+            )}
+          </section>
+
+          {/* Quiz Call-To-Action */}
+          <section
+            className="card"
+            style={{
+              padding: '1.35rem 1.5rem',
+              background: 'var(--accent-soft)',
+              borderColor: 'var(--accent-soft-border)',
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '1rem',
+            }}
+          >
+            <div>
+              <div style={{ fontWeight: 800, fontSize: '1.05rem', color: 'var(--accent-primary)' }}>
+                {completed
+                  ? 'Тест по этому уроку уже сдан!'
+                  : nextLesson
+                    ? `Сдайте тест, чтобы открыть урок ${nextLesson.order}`
+                    : 'Финальный тест курса — откроет сертификат!'}
+              </div>
+              <div className="text-secondary" style={{ fontSize: '0.9rem', marginTop: '0.2rem' }}>
+                В тесте {lesson.quiz.length} вопроса по конспекту урока. Для зачёта нужно ≥ 70%.
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem' }}>
+              <Link
+                to={`/course/${course.id}/lesson/${lesson.id}/quiz`}
+                className="btn btn-primary"
+              >
+                <ClipboardCheck size={17} />
+                {completed ? 'Пройти тест ещё раз' : 'Перейти к тесту'}
+              </Link>
+              {completed && nextLesson && (
+                <Link
+                  to={`/course/${course.id}/lesson/${nextLesson.id}`}
+                  className="btn btn-secondary"
+                >
+                  Следующий урок
+                  <ArrowRight size={16} />
+                </Link>
+              )}
+            </div>
+          </section>
+        </div>
+
+        {/* Course Outline Sidebar */}
+        <aside className="sticky-aside">
+          <div className="card" style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
+              <strong style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
+                <BookOpen size={16} style={{ color: 'var(--accent-primary)' }} />
+                Уроки курса
+              </strong>
+              <Link to={`/course/${course.id}`} style={{ fontSize: '0.82rem', color: 'var(--accent-primary)', fontWeight: 700 }}>
+                О курсе
+              </Link>
+            </div>
+
+            <ProgressBar
+              percent={progress.percent}
+              label={`${progress.completedCount} из ${progress.totalCount} пройдено`}
+            />
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+              {course.lessons.map((item) => {
+                const itemDone = isLessonCompleted(item.id);
+                const itemUnlocked = isLessonUnlocked(course, item.id);
+                const isCurrent = item.id === lesson.id;
+
+                if (!itemUnlocked) {
+                  return (
+                    <div
+                      key={item.id}
+                      style={{
+                        padding: '0.75rem 0.85rem',
+                        borderRadius: 'var(--radius-md)',
+                        border: '1px solid var(--border-subtle)',
+                        background: 'var(--bg-canvas)',
+                        opacity: 0.65,
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.6rem',
+                        fontSize: '0.87rem',
+                      }}
+                    >
+                      <Lock size={15} className="text-muted" style={{ flexShrink: 0 }} />
+                      <span>
+                        {item.order}. {item.title}
+                      </span>
+                    </div>
+                  );
+                }
+
+                return (
+                  <Link
+                    key={item.id}
+                    to={`/course/${course.id}/lesson/${item.id}`}
+                    style={{
+                      padding: '0.75rem 0.85rem',
+                      borderRadius: 'var(--radius-md)',
+                      border: `1px solid ${isCurrent ? 'var(--accent-primary)' : 'var(--border-subtle)'}`,
+                      background: isCurrent ? 'var(--accent-soft)' : 'var(--bg-canvas)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '0.6rem',
+                      fontSize: '0.87rem',
+                      fontWeight: isCurrent ? 700 : 600,
+                    }}
+                  >
+                    {itemDone ? (
+                      <CheckCircle2 size={16} style={{ color: 'var(--status-success)', flexShrink: 0 }} />
+                    ) : (
+                      <Play size={15} style={{ color: 'var(--accent-primary)', flexShrink: 0 }} />
+                    )}
+                    <span>
+                      {item.order}. {item.title}
+                    </span>
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}
