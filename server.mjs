@@ -148,7 +148,11 @@ function buildUserContent(message, context) {
 
 async function callGemini(model, systemPrompt, history, userContent) {
   const apiKey = process.env.GEMINI_API_KEY.trim();
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+  const isVertexExpress = apiKey.startsWith('AQ.');
+  const url = isVertexExpress
+    ? `https://aiplatform.googleapis.com/v1/publishers/google/models/${encodeURIComponent(model)}:generateContent`
+    : `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+
   const contents = [
     ...history.map((m) => ({
       role: m.role === 'assistant' ? 'model' : 'user',
@@ -157,20 +161,31 @@ async function callGemini(model, systemPrompt, history, userContent) {
     { role: 'user', parts: [{ text: userContent }] },
   ];
 
+  const payload = isVertexExpress
+    ? {
+        systemInstruction: { parts: [{ text: systemPrompt }] },
+        contents,
+        generationConfig: {
+          temperature: 0.4,
+          maxOutputTokens: 700,
+        },
+      }
+    : {
+        system_instruction: { parts: [{ text: systemPrompt }] },
+        contents,
+        generationConfig: {
+          temperature: 0.4,
+          maxOutputTokens: 700,
+        },
+      };
+
   const response = await fetch(url, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       'x-goog-api-key': apiKey,
     },
-    body: JSON.stringify({
-      system_instruction: { parts: [{ text: systemPrompt }] },
-      contents,
-      generationConfig: {
-        temperature: 0.4,
-        maxOutputTokens: 700,
-      },
-    }),
+    body: JSON.stringify(payload),
     signal: AbortSignal.timeout(20_000),
   });
 
