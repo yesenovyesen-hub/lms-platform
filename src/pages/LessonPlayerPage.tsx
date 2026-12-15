@@ -16,6 +16,7 @@ import {
   RotateCw,
   StickyNote,
 } from 'lucide-react';
+import { CodeHighlight } from '../components/CodeHighlight';
 import { ProgressBar } from '../components/ProgressBar';
 import { useLms } from '../context/LmsContext';
 import { getCourseById, getLessonById } from '../data/courses';
@@ -224,19 +225,29 @@ export function LessonPlayerPage() {
                   className="tabular"
                   style={{
                     fontSize: '0.78rem',
-                    padding: '0.2rem 0.6rem',
+                    padding: '0.2rem 0.65rem',
                     borderRadius: '999px',
                     background: isPlaying ? 'rgba(45, 212, 191, 0.2)' : 'rgba(148, 163, 184, 0.16)',
                     color: isPlaying ? '#5eead4' : '#cbd5e1',
                     fontWeight: 700,
+                    display: 'inline-flex',
+                    alignItems: 'center',
                   }}
                 >
-                  {isPlaying ? '● Воспроизведение' : 'Пауза'} · {speed}x
+                  {isPlaying && (
+                    <span className="eq-bars" aria-hidden="true">
+                      <span className="eq-bar" />
+                      <span className="eq-bar" />
+                      <span className="eq-bar" />
+                      <span className="eq-bar" />
+                    </span>
+                  )}
+                  {isPlaying ? 'Воспроизведение' : 'Пауза'} · {speed}x
                 </span>
               </div>
 
               {currentChapter && (
-                <div className="video-slide-grid">
+                <div key={currentChapter.timeSec} className="video-slide-grid slide-fade">
                   <div>
                     <h2 style={{ margin: '0 0 0.75rem', fontSize: 'clamp(1.15rem, 1rem + 0.7vw, 1.45rem)', lineHeight: 1.25 }}>
                       {currentChapter.slideTitle}
@@ -250,7 +261,7 @@ export function LessonPlayerPage() {
 
                   {currentChapter.codePreview && (
                     <pre className="video-code-box">
-                      <code>{currentChapter.codePreview}</code>
+                      <CodeHighlight code={currentChapter.codePreview} />
                     </pre>
                   )}
                 </div>
@@ -432,7 +443,7 @@ export function LessonPlayerPage() {
                       </button>
                     </div>
                     <pre className="code-block">
-                      <code>{lesson.codeExample.code}</code>
+                      <CodeHighlight code={lesson.codeExample.code} />
                     </pre>
                   </div>
                 )}

@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, BookOpen, CheckCircle2, Clock, Star, Users } from 'lucide-react';
 import { useLms } from '../context/LmsContext';
 import type { Course } from '../types/lms';
+import { CourseArtwork } from './CourseArtwork';
 import { ProgressBar } from './ProgressBar';
 
 interface CourseCardProps {
@@ -14,13 +15,8 @@ export function CourseCard({ course }: CourseCardProps) {
 
   return (
     <article className="card card-hover course-card">
-      <div
-        className="course-card-banner"
-        style={{
-          background: `linear-gradient(135deg, ${course.accentHue}18 0%, transparent 72%)`,
-          borderTop: `3px solid ${course.accentHue}`,
-        }}
-      >
+      <CourseArtwork category={course.category} accentHue={course.accentHue} courseId={course.id} />
+      <div className="course-card-banner">
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', flexWrap: 'wrap' }}>
           <span className="badge badge-accent">{course.category}</span>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>

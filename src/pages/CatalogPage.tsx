@@ -195,7 +195,7 @@ export function CatalogPage() {
 
       {/* Course Grid or Empty State */}
       {filteredCourses.length > 0 ? (
-        <section className="grid-3" aria-label="Список курсов">
+        <section className="grid-3 stagger-grid" aria-label="Список курсов">
           {filteredCourses.map((course) => (
             <CourseCard key={course.id} course={course} />
           ))}

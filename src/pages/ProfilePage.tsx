@@ -6,13 +6,19 @@ import {
   CheckCircle2,
   ClipboardCheck,
   Edit3,
+  Flame,
   Lock,
   RotateCcw,
   Save,
+  Sparkles,
+  StickyNote,
+  Trophy,
   User,
 } from 'lucide-react';
+import { AnimatedNumber } from '../components/AnimatedNumber';
 import { CertificatePreview } from '../components/CertificatePreview';
 import { ProgressBar } from '../components/ProgressBar';
+import { ProgressRing } from '../components/ProgressRing';
 import { useLms } from '../context/LmsContext';
 import { COURSES, getCourseById, getLessonById } from '../data/courses';
 
@@ -34,6 +40,40 @@ export function ProfilePage() {
   const inProgressOrNextCourses = COURSES.filter((c) => !getCourseProgress(c).isCompleted);
 
   const attemptsList = Object.values(state.quizAttempts).reverse();
+  const hasPerfectQuiz = attemptsList.some((a) => a.scorePercent === 100);
+  const notesCount = Object.values(state.lessonNotes).filter((n) => n.trim().length > 0).length;
+
+  const achievements = [
+    {
+      id: 'first-step',
+      title: 'Первый шаг',
+      desc: 'Пройти хотя бы 1 урок и тест',
+      unlocked: overallProgress.completedLessons >= 1,
+      icon: Flame,
+    },
+    {
+      id: 'perfect-score',
+      title: 'Без ошибок (100%)',
+      desc: 'Сдать любой тест на максимум',
+      unlocked: hasPerfectQuiz,
+      icon: Sparkles,
+    },
+    {
+      id: 'note-taker',
+      title: 'Автор конспекта',
+      desc: 'Сохранить личную заметку к уроку',
+      unlocked: notesCount >= 1,
+      icon: StickyNote,
+    },
+    {
+      id: 'graduate',
+      title: 'Выпускник',
+      desc: 'Завершить курс и открыть сертификат',
+      unlocked: completedCourses.length >= 1,
+      icon: Trophy,
+    },
+  ];
+
   const todayFormatted = new Date().toLocaleDateString('ru-RU', {
     day: 'numeric',
     month: 'long',
@@ -173,7 +213,7 @@ export function ProfilePage() {
           </form>
         )}
 
-        {/* Overall Progress Bar */}
+        {/* Overall Progress Bar + Ring */}
         <div
           style={{
             padding: '1.15rem 1.25rem',
@@ -182,21 +222,26 @@ export function ProfilePage() {
             border: '1px solid var(--border-subtle)',
             display: 'flex',
             flexDirection: 'column',
-            gap: '0.9rem',
+            gap: '1rem',
           }}
         >
-          <ProgressBar
-            percent={overallProgress.percent}
-            size="lg"
-            label={`Общий прогресс обучения (${overallProgress.completedLessons} из ${overallProgress.totalLessons} уроков)`}
-          />
+          <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+            <ProgressRing percent={overallProgress.percent} size={66} strokeWidth={6} showLabel />
+            <div style={{ flex: '1 1 220px' }}>
+              <ProgressBar
+                percent={overallProgress.percent}
+                size="lg"
+                label={`Общий прогресс обучения (${overallProgress.completedLessons} из ${overallProgress.totalLessons} уроков)`}
+              />
+            </div>
+          </div>
           <div className="grid-4">
             <div>
               <div className="text-muted" style={{ fontSize: '0.78rem', fontWeight: 600 }}>
                 Пройдено уроков
               </div>
               <div className="tabular" style={{ fontSize: '1.35rem', fontWeight: 800 }}>
-                {overallProgress.completedLessons}/{overallProgress.totalLessons}
+                <AnimatedNumber value={overallProgress.completedLessons} />/{overallProgress.totalLessons}
               </div>
             </div>
             <div>
@@ -204,7 +249,7 @@ export function ProfilePage() {
                 Сдано тестов
               </div>
               <div className="tabular" style={{ fontSize: '1.35rem', fontWeight: 800 }}>
-                {overallProgress.passedQuizzesCount}
+                <AnimatedNumber value={overallProgress.passedQuizzesCount} />
               </div>
             </div>
             <div>
@@ -212,7 +257,7 @@ export function ProfilePage() {
                 Завершено курсов
               </div>
               <div className="tabular" style={{ fontSize: '1.35rem', fontWeight: 800 }}>
-                {overallProgress.completedCoursesCount}/{COURSES.length}
+                <AnimatedNumber value={overallProgress.completedCoursesCount} />/{COURSES.length}
               </div>
             </div>
             <div>
@@ -220,10 +265,41 @@ export function ProfilePage() {
                 Сертификатов
               </div>
               <div className="tabular" style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--accent-primary)' }}>
-                {completedCourses.length}
+                <AnimatedNumber value={completedCourses.length} />
               </div>
             </div>
           </div>
+        </div>
+      </section>
+
+      {/* Achievements */}
+      <section className="card" style={{ padding: 'clamp(1.25rem, 3vw, 1.75rem)' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
+          <h2 className="section-title" style={{ fontSize: '1.3rem' }}>
+            Достижения студента
+          </h2>
+          <span className="badge badge-accent tabular">
+            Открыто {achievements.filter((a) => a.unlocked).length} из {achievements.length}
+          </span>
+        </div>
+
+        <div className="achievement-grid">
+          {achievements.map((item) => {
+            const Icon = item.icon;
+            return (
+              <div key={item.id} className={`achievement-card ${item.unlocked ? 'unlocked' : 'locked'}`}>
+                <div className="achievement-icon">
+                  <Icon size={18} />
+                </div>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontWeight: 700, fontSize: '0.9rem' }}>{item.title}</div>
+                  <div className="text-muted" style={{ fontSize: '0.78rem', marginTop: '0.15rem' }}>
+                    {item.desc}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
         </div>
       </section>
 

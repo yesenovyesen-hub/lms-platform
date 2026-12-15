@@ -9,6 +9,7 @@ import {
   PlayCircle,
   Sparkles,
 } from 'lucide-react';
+import { AnimatedNumber } from '../components/AnimatedNumber';
 import { CourseCard } from '../components/CourseCard';
 import { ProgressBar } from '../components/ProgressBar';
 import { useLms } from '../context/LmsContext';
@@ -38,7 +39,8 @@ export function HomePage() {
             Пошаговое обучение с проверкой знаний
           </span>
           <h1 className="page-title">
-            Осваивайте IT-навыки через практику, тесты и живой прогресс
+            Осваивайте IT-навыки через практику, тесты и{' '}
+            <span className="hero-title-accent">живой прогресс</span>
           </h1>
           <p className="hero-lead">
             Каждый курс разбит на короткие уроки с видео-слайдами, конспектом и тестом.
@@ -65,7 +67,7 @@ export function HomePage() {
         </div>
 
         <aside className="hero-preview-card" aria-label="Как работает обучение">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
             <strong style={{ fontSize: '0.95rem' }}>Механика платформы</strong>
             <span className="badge badge-accent tabular">{overallProgress.percent}% освоено</span>
           </div>
@@ -109,7 +111,7 @@ export function HomePage() {
       </section>
 
       {/* Live student summary strip */}
-      <section aria-label="Ваша сводка" className="grid-4">
+      <section aria-label="Ваша сводка" className="grid-4 stagger-grid">
         <div className="card" style={{ padding: '1.15rem 1.25rem' }}>
           <div className="text-muted" style={{ fontSize: '0.82rem', fontWeight: 600 }}>
             Общий прогресс
@@ -118,7 +120,7 @@ export function HomePage() {
             className="tabular"
             style={{ fontSize: '1.65rem', fontWeight: 800, marginBlock: '0.2rem 0.55rem' }}
           >
-            {overallProgress.percent}%
+            <AnimatedNumber value={overallProgress.percent} suffix="%" />
           </div>
           <ProgressBar percent={overallProgress.percent} showValue={false} />
         </div>
@@ -128,7 +130,7 @@ export function HomePage() {
             Пройдено уроков
           </div>
           <div className="tabular" style={{ fontSize: '1.65rem', fontWeight: 800, marginTop: '0.2rem' }}>
-            {overallProgress.completedLessons}{' '}
+            <AnimatedNumber value={overallProgress.completedLessons} />{' '}
             <span className="text-muted" style={{ fontSize: '1rem', fontWeight: 600 }}>
               / {overallProgress.totalLessons}
             </span>
@@ -143,7 +145,7 @@ export function HomePage() {
             Сдано тестов
           </div>
           <div className="tabular" style={{ fontSize: '1.65rem', fontWeight: 800, marginTop: '0.2rem' }}>
-            {overallProgress.passedQuizzesCount}
+            <AnimatedNumber value={overallProgress.passedQuizzesCount} />
           </div>
           <div className="text-muted" style={{ fontSize: '0.8rem', marginTop: '0.35rem' }}>
             Проходной порог — 70%
@@ -155,7 +157,7 @@ export function HomePage() {
             Сертификаты
           </div>
           <div className="tabular" style={{ fontSize: '1.65rem', fontWeight: 800, marginTop: '0.2rem' }}>
-            {overallProgress.completedCoursesCount}{' '}
+            <AnimatedNumber value={overallProgress.completedCoursesCount} />{' '}
             <span className="text-muted" style={{ fontSize: '1rem', fontWeight: 600 }}>
               / {COURSES.length}
             </span>
@@ -200,7 +202,7 @@ export function HomePage() {
           </Link>
         </div>
 
-        <div className="grid-3">
+        <div className="grid-3 stagger-grid">
           {featuredCourses.map((course) => (
             <CourseCard key={course.id} course={course} />
           ))}

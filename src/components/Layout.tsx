@@ -1,23 +1,39 @@
-import React from 'react';
-import { Link, NavLink } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { Link, NavLink, useLocation } from 'react-router-dom';
 import {
-  Award,
+  AlertTriangle,
   BookMarked,
+  CheckCircle2,
   Compass,
   GraduationCap,
   Home,
+  Info,
   Moon,
+  Search,
   Sun,
   User,
   X,
-  CheckCircle2,
-  AlertTriangle,
-  Info,
 } from 'lucide-react';
 import { useLms } from '../context/LmsContext';
+import { AnimatedNumber } from './AnimatedNumber';
+import { CommandPalette } from './CommandPalette';
+import { ProgressRing } from './ProgressRing';
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const { theme, toggleTheme, overallProgress, toasts, dismissToast } = useLms();
+  const { pathname } = useLocation();
+  const [paletteOpen, setPaletteOpen] = useState(false);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setPaletteOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   return (
     <div className="app-shell">
@@ -49,10 +65,22 @@ export function Layout({ children }: { children: React.ReactNode }) {
           </nav>
 
           <div className="header-actions">
+            <button
+              type="button"
+              className="cmd-trigger"
+              onClick={() => setPaletteOpen(true)}
+              aria-label="Открыть быстрый поиск (Ctrl+K)"
+              title="Быстрый поиск (Ctrl+K)"
+            >
+              <Search size={15} />
+              <span className="cmd-trigger-label">Поиск</span>
+              <kbd className="kbd-hint">Ctrl K</kbd>
+            </button>
+
             <Link to="/profile" className="progress-pill" title="Общий прогресс обучения">
-              <Award size={16} style={{ color: 'var(--accent-primary)' }} />
-              <span className="tabular">{overallProgress.percent}%</span>
-              <span className="progress-pill-text text-muted" style={{ fontWeight: 600 }}>
+              <ProgressRing percent={overallProgress.percent} size={22} strokeWidth={3} />
+              <AnimatedNumber value={overallProgress.percent} suffix="%" />
+              <span className="progress-pill-text text-muted tabular" style={{ fontWeight: 600 }}>
                 ({overallProgress.completedLessons}/{overallProgress.totalLessons})
               </span>
             </Link>
@@ -71,7 +99,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
       </header>
 
       <main className="main-content">
-        <div className="container">{children}</div>
+        <div key={pathname} className="container page-enter">
+          {children}
+        </div>
       </main>
 
       <footer className="site-footer">
@@ -109,6 +139,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
           Кабинет
         </NavLink>
       </nav>
+
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
 
       {toasts.length > 0 && (
         <div className="toast-stack" role="status" aria-live="polite">

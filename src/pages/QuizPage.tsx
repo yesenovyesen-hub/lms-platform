@@ -4,18 +4,32 @@ import {
   ArrowLeft,
   ArrowRight,
   Award,
-  CheckCircle2,
   Lock,
   RotateCcw,
   Unlock,
   User,
   XCircle,
 } from 'lucide-react';
+import { AnimatedNumber } from '../components/AnimatedNumber';
 import { ProgressBar } from '../components/ProgressBar';
 import { useLms } from '../context/LmsContext';
 import { getCourseById, getLessonById, PASSING_SCORE_PERCENT } from '../data/courses';
 
 const LETTERS = ['A', 'B', 'C', 'D', 'E'];
+
+const CONFETTI_PIECES = [
+  { left: '8%', dx: '-18px', rot: '210deg', delay: '0ms', color: '#2dd4bf' },
+  { left: '16%', dx: '22px', rot: '300deg', delay: '60ms', color: '#f59e0b' },
+  { left: '24%', dx: '-14px', rot: '180deg', delay: '120ms', color: '#4ade80' },
+  { left: '33%', dx: '26px', rot: '260deg', delay: '40ms', color: '#60a5fa' },
+  { left: '42%', dx: '-20px', rot: '320deg', delay: '100ms', color: '#2dd4bf' },
+  { left: '51%', dx: '18px', rot: '240deg', delay: '20ms', color: '#f59e0b' },
+  { left: '60%', dx: '-24px', rot: '290deg', delay: '80ms', color: '#4ade80' },
+  { left: '69%', dx: '16px', rot: '215deg', delay: '140ms', color: '#c4b5fd' },
+  { left: '78%', dx: '-16px', rot: '275deg', delay: '50ms', color: '#2dd4bf' },
+  { left: '87%', dx: '20px', rot: '310deg', delay: '110ms', color: '#f59e0b' },
+  { left: '93%', dx: '-12px', rot: '195deg', delay: '70ms', color: '#4ade80' },
+];
 
 export function QuizPage() {
   const { courseId, lessonId } = useParams();
@@ -164,7 +178,7 @@ export function QuizPage() {
       {/* Result Banner */}
       {result && (
         <section
-          className="card"
+          className="card victory-banner"
           role="status"
           aria-live="polite"
           style={{
@@ -176,25 +190,70 @@ export function QuizPage() {
             gap: '1rem',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.85rem' }}>
+          {result.attempt.passed && result.newCoursePercent === 100 && (
+            <div className="confetti-burst" aria-hidden="true">
+              {CONFETTI_PIECES.map((p, idx) => (
+                <span
+                  key={idx}
+                  className="confetti-piece"
+                  style={
+                    {
+                      left: p.left,
+                      background: p.color,
+                      animationDelay: p.delay,
+                      '--dx': p.dx,
+                      '--rot': p.rot,
+                    } as React.CSSProperties
+                  }
+                />
+              ))}
+            </div>
+          )}
+
+          <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.85rem', position: 'relative', zIndex: 1 }}>
             {result.attempt.passed ? (
-              <CheckCircle2 size={28} style={{ color: 'var(--status-success)', flexShrink: 0 }} />
+              <svg width="34" height="34" viewBox="0 0 36 36" fill="none" style={{ flexShrink: 0 }} aria-hidden="true">
+                <circle
+                  cx="18"
+                  cy="18"
+                  r="15"
+                  pathLength={1}
+                  stroke="var(--status-success)"
+                  strokeWidth="2.6"
+                  className="check-draw-circle"
+                />
+                <path
+                  d="M11.5 18.5L16 23L25 13.5"
+                  pathLength={1}
+                  stroke="var(--status-success)"
+                  strokeWidth="2.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="check-draw-tick"
+                />
+              </svg>
             ) : (
-              <XCircle size={28} style={{ color: 'var(--status-danger)', flexShrink: 0 }} />
+              <XCircle size={30} style={{ color: 'var(--status-danger)', flexShrink: 0 }} />
             )}
 
             <div style={{ flex: 1 }}>
               <h2 className="section-title" style={{ fontSize: '1.35rem' }}>
-                {result.attempt.passed
-                  ? `Тест пройден! Результат: ${result.attempt.scorePercent}%`
-                  : `Тест не сдан: ${result.attempt.scorePercent}% (нужно ≥ ${PASSING_SCORE_PERCENT}%)`}
+                {result.attempt.passed ? (
+                  <>
+                    Тест пройден! Результат: <AnimatedNumber value={result.attempt.scorePercent} suffix="%" />
+                  </>
+                ) : (
+                  <>
+                    Тест не сдан: <AnimatedNumber value={result.attempt.scorePercent} suffix="%" /> (нужно ≥ {PASSING_SCORE_PERCENT}%)
+                  </>
+                )}
               </h2>
               <p style={{ margin: '0.35rem 0 0', fontWeight: 600 }} className="text-secondary">
                 Правильных ответов: <span className="tabular">{result.attempt.correctCount} из {result.attempt.totalCount}</span>.
                 {result.attempt.passed && result.unlockedNextLessonTitle && (
                   <>
                     {' '}
-                    <span style={{ color: 'var(--status-success)', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                    <span className="unlock-pop" style={{ color: 'var(--status-success)' }}>
                       <Unlock size={15} />
                       Разблокирован следующий урок: «{result.unlockedNextLessonTitle}»!
                     </span>
