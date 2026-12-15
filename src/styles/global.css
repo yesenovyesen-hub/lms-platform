@@ -620,6 +620,7 @@ button {
 
 .syllabus-item {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
@@ -868,6 +869,18 @@ button {
   color: var(--text-muted);
 }
 
+/* Profile course progress row */
+.profile-course-row {
+  padding: 1rem 1.15rem;
+  border-radius: var(--radius-md);
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-subtle);
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto;
+  gap: 1rem;
+  align-items: center;
+}
+
 /* Mobile bottom nav */
 .mobile-nav {
   display: none;
@@ -901,7 +914,8 @@ button {
   }
   .grid-3,
   .grid-2,
-  .filter-controls {
+  .filter-controls,
+  .profile-course-row {
     grid-template-columns: 1fr;
   }
   .main-content {
