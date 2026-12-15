@@ -3,20 +3,26 @@ import { Link, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
   ArrowRight,
+  Bookmark,
   BookOpen,
   Check,
   CheckCircle2,
   ClipboardCheck,
   Copy,
+  Download,
   FileText,
   Lock,
   Pause,
   Play,
   RotateCcw,
   RotateCw,
+  Sparkles,
   StickyNote,
+  Trash2,
 } from 'lucide-react';
+import { openAiMentor } from '../components/AiMentorWidget';
 import { CodeHighlight } from '../components/CodeHighlight';
+import { PomodoroTimer } from '../components/PomodoroTimer';
 import { ProgressBar } from '../components/ProgressBar';
 import { useLms } from '../context/LmsContext';
 import { getCourseById, getLessonById } from '../data/courses';
@@ -39,6 +45,8 @@ export function LessonPlayerPage() {
     isLessonUnlocked,
     getCourseProgress,
     saveLessonNote,
+    addLessonBookmark,
+    removeLessonBookmark,
     markLastVisited,
   } = useLms();
 
@@ -76,6 +84,36 @@ export function LessonPlayerPage() {
     return () => window.clearInterval(interval);
   }, [isPlaying, lesson, speed]);
 
+  useEffect(() => {
+    if (!lesson || !unlocked) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (document.querySelector('dialog[open]')) return;
+
+      if (e.code === 'Space') {
+        e.preventDefault();
+        setIsPlaying((p) => !p);
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        setCurrentSec((s) => Math.max(0, s - 15));
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        setCurrentSec((s) => Math.min(lesson.videoDurationSec, s + 15));
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [lesson, unlocked]);
+
   const currentChapter = useMemo(() => {
     if (!lesson) return null;
     let active = lesson.chapters[0];
@@ -103,6 +141,47 @@ export function LessonPlayerPage() {
   const completed = isLessonCompleted(lesson.id);
   const progress = getCourseProgress(course);
   const noteText = state.lessonNotes[lesson.id] ?? '';
+  const bookmarks = state.lessonBookmarks[lesson.id] ?? [];
+
+  const handleDownloadMarkdown = () => {
+    const lines = [
+      `# ${course.title} — Урок ${lesson.order}: ${lesson.title}`,
+      '',
+      `> Модуль: ${lesson.moduleTitle} · Длительность: ${lesson.durationMin} мин`,
+      '',
+      '## Конспект',
+      lesson.summaryIntro,
+      '',
+      '## Ключевые тезисы',
+      ...lesson.keyTakeaways.map((t) => `- ${t}`),
+    ];
+    if (lesson.codeExample) {
+      lines.push(
+        '',
+        `## Пример кода: ${lesson.codeExample.caption}`,
+        `\`\`\`${lesson.codeExample.language}`,
+        lesson.codeExample.code,
+        '```',
+      );
+    }
+    if (bookmarks.length > 0) {
+      lines.push(
+        '',
+        '## Таймкод-закладки',
+        ...bookmarks.map((b) => `- **${formatTime(b.timeSec)}** — ${b.label}`),
+      );
+    }
+    if (noteText.trim()) {
+      lines.push('', '## Мои личные заметки', noteText.trim());
+    }
+    const blob = new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `lesson-${lesson.id}-notes.md`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   if (!unlocked) {
     return (
@@ -347,7 +426,10 @@ export function LessonPlayerPage() {
                   </button>
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+                  <span className="player-hotkey-hint" aria-hidden="true">
+                    Space · ←/→ ±15с
+                  </span>
                   {[1, 1.25, 1.5, 2].map((rate) => (
                     <button
                       key={rate}
@@ -374,27 +456,59 @@ export function LessonPlayerPage() {
 
           {/* Lesson Summary + Personal Notes Tabs */}
           <section className="card" style={{ padding: 'clamp(1.25rem, 3vw, 1.75rem)' }}>
-            <div className="tab-bar" role="tablist">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTab === 'summary'}
-                className={`tab-btn ${activeTab === 'summary' ? 'active' : ''}`}
-                onClick={() => setActiveTab('summary')}
-              >
-                <FileText size={16} />
-                Конспект урока
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTab === 'notes'}
-                className={`tab-btn ${activeTab === 'notes' ? 'active' : ''}`}
-                onClick={() => setActiveTab('notes')}
-              >
-                <StickyNote size={16} />
-                Мои заметки {noteText.trim() ? '•' : ''}
-              </button>
+            <div
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '0.65rem',
+                borderBottom: '1px solid var(--border-subtle)',
+                marginBottom: 'var(--space-5)',
+              }}
+            >
+              <div className="tab-bar" role="tablist" style={{ borderBottom: 'none', marginBottom: 0 }}>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'summary'}
+                  className={`tab-btn ${activeTab === 'summary' ? 'active' : ''}`}
+                  onClick={() => setActiveTab('summary')}
+                >
+                  <FileText size={16} />
+                  Конспект урока
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'notes'}
+                  className={`tab-btn ${activeTab === 'notes' ? 'active' : ''}`}
+                  onClick={() => setActiveTab('notes')}
+                >
+                  <StickyNote size={16} />
+                  Мои заметки {noteText.trim() || bookmarks.length > 0 ? '•' : ''}
+                </button>
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', paddingBottom: '0.45rem', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => openAiMentor(`Объясни урок «${lesson.title}» простыми словами`)}
+                >
+                  <Sparkles size={14} style={{ color: 'var(--accent-primary)' }} />
+                  Спросить AI
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={handleDownloadMarkdown}
+                  title="Скачать конспект, код и ваши заметки в Markdown"
+                >
+                  <Download size={14} />
+                  Конспект .md
+                </button>
+              </div>
             </div>
 
             {activeTab === 'summary' ? (
@@ -449,14 +563,65 @@ export function LessonPlayerPage() {
                 )}
               </div>
             ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                <label
-                  htmlFor="lesson-note-area"
-                  className="text-secondary"
-                  style={{ fontSize: '0.9rem', fontWeight: 600 }}
-                >
-                  Записывайте важные мысли и команды — заметки автоматически сохраняются в вашем браузере.
-                </label>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '0.6rem' }}>
+                  <label
+                    htmlFor="lesson-note-area"
+                    className="text-secondary"
+                    style={{ fontSize: '0.9rem', fontWeight: 600 }}
+                  >
+                    Заметки и таймкоды автоматически сохраняются в браузере.
+                  </label>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => {
+                      const stamp = formatTime(currentSec);
+                      addLessonBookmark(
+                        lesson.id,
+                        currentSec,
+                        currentChapter?.slideTitle ?? `Момент ${stamp}`,
+                      );
+                      const prefix = noteText.trim() ? `${noteText}\n` : '';
+                      saveLessonNote(
+                        lesson.id,
+                        `${prefix}[${stamp}] ${currentChapter?.slideTitle ?? 'Важный момент'} — `,
+                      );
+                    }}
+                  >
+                    <Bookmark size={14} style={{ color: 'var(--accent-primary)' }} />
+                    + Таймкод ({formatTime(currentSec)})
+                  </button>
+                </div>
+
+                {bookmarks.length > 0 && (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
+                    {bookmarks.map((bm) => (
+                      <div key={bm.id} className="timecode-pill">
+                        <button
+                          type="button"
+                          className="timecode-jump"
+                          onClick={() => setCurrentSec(bm.timeSec)}
+                          title={`Перемотать на ${formatTime(bm.timeSec)}`}
+                        >
+                          <span className="tabular" style={{ fontWeight: 800, color: 'var(--accent-primary)' }}>
+                            {formatTime(bm.timeSec)}
+                          </span>
+                          <span>{bm.label}</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="timecode-remove"
+                          onClick={() => removeLessonBookmark(lesson.id, bm.id)}
+                          aria-label={`Удалить закладку ${formatTime(bm.timeSec)}`}
+                        >
+                          <Trash2 size={12} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
                 <textarea
                   id="lesson-note-area"
                   name="lessonNote"
@@ -467,7 +632,7 @@ export function LessonPlayerPage() {
                   placeholder="Например: запомнить разницу между discriminated union и boolean-флагами..."
                 />
                 <div className="text-muted tabular" style={{ fontSize: '0.8rem' }}>
-                  Символов: {noteText.length} · Сохранено локально
+                  Символов: {noteText.length} · Закладок: {bookmarks.length} · Сохранено локально
                 </div>
               </div>
             )}
@@ -521,8 +686,8 @@ export function LessonPlayerPage() {
           </section>
         </div>
 
-        {/* Course Outline Sidebar */}
-        <aside className="sticky-aside">
+        {/* Course Outline Sidebar + Focus Timer */}
+        <aside className="sticky-aside" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-5)' }}>
           <div className="card" style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
               <strong style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
@@ -598,6 +763,8 @@ export function LessonPlayerPage() {
               })}
             </div>
           </div>
+
+          <PomodoroTimer />
         </aside>
       </div>
     </div>

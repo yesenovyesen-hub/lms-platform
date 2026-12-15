@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   ArrowRight,
   Award,
+  Bookmark,
   BookOpen,
   CheckCircle2,
   ClipboardCheck,
@@ -28,6 +29,8 @@ export function CourseDetailPage() {
     isLessonUnlocked,
     getCourseProgress,
     getCourseReviews,
+    isCourseFavorite,
+    toggleFavoriteCourse,
     addReview,
   } = useLms();
 
@@ -90,15 +93,26 @@ export function CourseDetailPage() {
               borderTop: `4px solid ${course.accentHue}`,
             }}
           >
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.85rem' }}>
-              <span className="badge badge-accent">{course.category}</span>
-              <span className="badge badge-neutral">{course.level}</span>
-              {progress.isCompleted && (
-                <span className="badge badge-success">
-                  <Award size={14} />
-                  Курс завершён
-                </span>
-              )}
+            <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', marginBottom: '0.85rem' }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+                <span className="badge badge-accent">{course.category}</span>
+                <span className="badge badge-neutral">{course.level}</span>
+                {progress.isCompleted && (
+                  <span className="badge badge-success">
+                    <Award size={14} />
+                    Курс завершён
+                  </span>
+                )}
+              </div>
+              <button
+                type="button"
+                className={`btn btn-sm ${isCourseFavorite(course.id) ? 'btn-primary' : 'btn-secondary'}`}
+                onClick={() => toggleFavoriteCourse(course.id, course.title)}
+                aria-pressed={isCourseFavorite(course.id)}
+              >
+                <Bookmark size={14} fill={isCourseFavorite(course.id) ? 'currentColor' : 'none'} />
+                {isCourseFavorite(course.id) ? 'В избранном' : 'В избранное'}
+              </button>
             </div>
 
             <h1 className="page-title" style={{ fontSize: 'clamp(1.6rem, 1.25rem + 1.4vw, 2.35rem)' }}>

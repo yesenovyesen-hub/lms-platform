@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ArrowRight, BookOpen, CheckCircle2, Clock, Star, Users } from 'lucide-react';
+import { ArrowRight, Bookmark, BookOpen, CheckCircle2, Clock, Star, Users } from 'lucide-react';
 import { useLms } from '../context/LmsContext';
 import type { Course } from '../types/lms';
 import { CourseArtwork } from './CourseArtwork';
@@ -10,12 +10,25 @@ interface CourseCardProps {
 }
 
 export function CourseCard({ course }: CourseCardProps) {
-  const { getCourseProgress } = useLms();
+  const { getCourseProgress, isCourseFavorite, toggleFavoriteCourse } = useLms();
   const progress = getCourseProgress(course);
+  const favorite = isCourseFavorite(course.id);
 
   return (
     <article className="card card-hover course-card">
-      <CourseArtwork category={course.category} accentHue={course.accentHue} courseId={course.id} />
+      <div style={{ position: 'relative' }}>
+        <CourseArtwork category={course.category} accentHue={course.accentHue} courseId={course.id} />
+        <button
+          type="button"
+          className={`favorite-btn ${favorite ? 'active' : ''}`}
+          onClick={() => toggleFavoriteCourse(course.id, course.title)}
+          aria-pressed={favorite}
+          aria-label={favorite ? `Убрать курс «${course.title}» из избранного` : `Добавить курс «${course.title}» в избранное`}
+          title={favorite ? 'В избранном' : 'В избранное'}
+        >
+          <Bookmark size={16} fill={favorite ? 'currentColor' : 'none'} />
+        </button>
+      </div>
       <div className="course-card-banner">
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', flexWrap: 'wrap' }}>
           <span className="badge badge-accent">{course.category}</span>

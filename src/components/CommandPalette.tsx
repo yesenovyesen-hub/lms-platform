@@ -170,14 +170,28 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
           ref={inputRef}
           id="cmd-palette-search"
           name="commandSearch"
-          type="search"
+          type="text"
           className="cmd-input"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={handleKeyDown}
           placeholder="Найти курс, урок, тест или сменить тему..."
           aria-label="Поиск по платформе"
+          autoComplete="off"
         />
+        {query && (
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            style={{ minHeight: 28, padding: '0 0.5rem', fontSize: '0.75rem' }}
+            onClick={() => {
+              setQuery('');
+              inputRef.current?.focus();
+            }}
+          >
+            Очистить
+          </button>
+        )}
         <button
           type="button"
           className="icon-btn"

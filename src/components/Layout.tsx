@@ -15,9 +15,11 @@ import {
   X,
 } from 'lucide-react';
 import { useLms } from '../context/LmsContext';
+import { AiMentorWidget } from './AiMentorWidget';
 import { AnimatedNumber } from './AnimatedNumber';
 import { CommandPalette } from './CommandPalette';
 import { ProgressRing } from './ProgressRing';
+import { ReadingProgressBar } from './ReadingProgressBar';
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const { theme, toggleTheme, overallProgress, toasts, dismissToast } = useLms();
@@ -38,6 +40,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
   return (
     <div className="app-shell">
       <header className="site-header">
+        <ReadingProgressBar />
         <div className="container header-inner">
           <Link to="/" className="brand" aria-label="Поток — на главную">
             <span className="brand-mark">
@@ -141,6 +144,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       </nav>
 
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
+      <AiMentorWidget />
 
       {toasts.length > 0 && (
         <div className="toast-stack" role="status" aria-live="polite">

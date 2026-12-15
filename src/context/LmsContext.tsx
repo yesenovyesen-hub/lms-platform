@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { COURSES, PASSING_SCORE_PERCENT } from '../data/courses';
-import type { Course, CourseReview, LmsState, QuizAttempt, ToastItem } from '../types/lms';
+import type { Course, CourseReview, LessonBookmark, LmsState, QuizAttempt, ToastItem } from '../types/lms';
 
 const STORAGE_KEY = 'potok-lms-state-v1';
 const THEME_KEY = 'potok-lms-theme';
@@ -11,6 +11,9 @@ const DEFAULT_STATE: LmsState = {
   completedLessonIds: [],
   quizAttempts: {},
   lessonNotes: {},
+  lessonBookmarks: {},
+  favoriteCourseIds: [],
+  focusSessionsCount: 0,
   customReviews: {},
   lastVisited: null,
 };
@@ -26,6 +29,9 @@ function loadInitialState(): LmsState {
       completedLessonIds: Array.isArray(parsed.completedLessonIds) ? parsed.completedLessonIds : [],
       quizAttempts: parsed.quizAttempts && typeof parsed.quizAttempts === 'object' ? parsed.quizAttempts : {},
       lessonNotes: parsed.lessonNotes && typeof parsed.lessonNotes === 'object' ? parsed.lessonNotes : {},
+      lessonBookmarks: parsed.lessonBookmarks && typeof parsed.lessonBookmarks === 'object' ? parsed.lessonBookmarks : {},
+      favoriteCourseIds: Array.isArray(parsed.favoriteCourseIds) ? parsed.favoriteCourseIds : [],
+      focusSessionsCount: typeof parsed.focusSessionsCount === 'number' && parsed.focusSessionsCount >= 0 ? parsed.focusSessionsCount : 0,
       customReviews: parsed.customReviews && typeof parsed.customReviews === 'object' ? parsed.customReviews : {},
       lastVisited: parsed.lastVisited ?? null,
     };
@@ -80,6 +86,11 @@ interface LmsContextValue {
   };
   submitQuiz: (course: Course, lessonId: string, selectedAnswers: Record<string, number>) => SubmitQuizResult;
   saveLessonNote: (lessonId: string, note: string) => void;
+  addLessonBookmark: (lessonId: string, timeSec: number, label: string) => void;
+  removeLessonBookmark: (lessonId: string, bookmarkId: string) => void;
+  isCourseFavorite: (courseId: string) => boolean;
+  toggleFavoriteCourse: (courseId: string, courseTitle?: string) => void;
+  completeFocusSession: () => void;
   addReview: (courseId: string, review: Omit<CourseReview, 'id' | 'date'>) => void;
   getCourseReviews: (course: Course) => CourseReview[];
   updateStudentProfile: (name: string, email: string) => void;
@@ -294,6 +305,76 @@ export function LmsProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
+  const addLessonBookmark = useCallback(
+    (lessonId: string, timeSec: number, label: string) => {
+      const bm: LessonBookmark = {
+        id: `bm-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        timeSec: Math.max(0, Math.floor(timeSec)),
+        label: label.trim() || 'Важный момент',
+      };
+      setState((prev) => ({
+        ...prev,
+        lessonBookmarks: {
+          ...prev.lessonBookmarks,
+          [lessonId]: [...(prev.lessonBookmarks[lessonId] ?? []), bm].sort(
+            (a, b) => a.timeSec - b.timeSec,
+          ),
+        },
+      }));
+      pushToast({
+        variant: 'info',
+        title: 'Таймкод-закладка сохранена',
+        description: 'Нажмите на таймкод в заметках, чтобы вернуться к этому моменту.',
+      });
+    },
+    [pushToast],
+  );
+
+  const removeLessonBookmark = useCallback((lessonId: string, bookmarkId: string) => {
+    setState((prev) => ({
+      ...prev,
+      lessonBookmarks: {
+        ...prev.lessonBookmarks,
+        [lessonId]: (prev.lessonBookmarks[lessonId] ?? []).filter((b) => b.id !== bookmarkId),
+      },
+    }));
+  }, []);
+
+  const isCourseFavorite = useCallback(
+    (courseId: string) => state.favoriteCourseIds.includes(courseId),
+    [state.favoriteCourseIds],
+  );
+
+  const toggleFavoriteCourse = useCallback(
+    (courseId: string, courseTitle?: string) => {
+      const exists = state.favoriteCourseIds.includes(courseId);
+      setState((prev) => ({
+        ...prev,
+        favoriteCourseIds: prev.favoriteCourseIds.includes(courseId)
+          ? prev.favoriteCourseIds.filter((id) => id !== courseId)
+          : [...prev.favoriteCourseIds, courseId],
+      }));
+      pushToast({
+        variant: 'info',
+        title: exists ? 'Убрано из избранного' : 'Добавлено в избранное',
+        description: courseTitle ? `Курс «${courseTitle}»` : undefined,
+      });
+    },
+    [pushToast, state.favoriteCourseIds],
+  );
+
+  const completeFocusSession = useCallback(() => {
+    setState((prev) => ({
+      ...prev,
+      focusSessionsCount: prev.focusSessionsCount + 1,
+    }));
+    pushToast({
+      variant: 'success',
+      title: 'Фокус-сессия Pomodoro завершена!',
+      description: 'Отличная концентрация. Сделайте короткий 5-минутный перерыв.',
+    });
+  }, [pushToast]);
+
   const addReview = useCallback(
     (courseId: string, review: Omit<CourseReview, 'id' | 'date'>) => {
       const newReview: CourseReview = {
@@ -381,6 +462,11 @@ export function LmsProvider({ children }: { children: React.ReactNode }) {
       overallProgress,
       submitQuiz,
       saveLessonNote,
+      addLessonBookmark,
+      removeLessonBookmark,
+      isCourseFavorite,
+      toggleFavoriteCourse,
+      completeFocusSession,
       addReview,
       getCourseReviews,
       updateStudentProfile,
@@ -400,6 +486,11 @@ export function LmsProvider({ children }: { children: React.ReactNode }) {
       overallProgress,
       submitQuiz,
       saveLessonNote,
+      addLessonBookmark,
+      removeLessonBookmark,
+      isCourseFavorite,
+      toggleFavoriteCourse,
+      completeFocusSession,
       addReview,
       getCourseReviews,
       updateStudentProfile,

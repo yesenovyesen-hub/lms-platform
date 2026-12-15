@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import {
   ArrowRight,
   Award,
+  Bookmark,
   CheckCircle2,
   ClipboardCheck,
   Edit3,
@@ -37,6 +38,7 @@ export function ProfilePage() {
   const [confirmReset, setConfirmReset] = useState(false);
 
   const completedCourses = COURSES.filter((c) => getCourseProgress(c).isCompleted);
+  const favoriteCourses = COURSES.filter((c) => state.favoriteCourseIds.includes(c.id));
   const inProgressOrNextCourses = COURSES.filter((c) => !getCourseProgress(c).isCompleted);
 
   const attemptsList = Object.values(state.quizAttempts).reverse();
@@ -122,9 +124,17 @@ export function ProfilePage() {
               <h1 className="page-title" style={{ fontSize: 'clamp(1.45rem, 1.15rem + 1vw, 2rem)' }}>
                 {state.studentName}
               </h1>
-              <div className="text-muted" style={{ fontSize: '0.9rem' }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem', alignItems: 'center', marginTop: '0.2rem' }}>
+              <span className="text-muted" style={{ fontSize: '0.9rem' }}>
                 {state.studentEmail}
-              </div>
+              </span>
+              {state.focusSessionsCount > 0 && (
+                <span className="badge badge-warm tabular">
+                  <Flame size={12} />
+                  Фокус-сессий: {state.focusSessionsCount}
+                </span>
+              )}
+            </div>
             </div>
           </div>
 
@@ -372,6 +382,46 @@ export function ProfilePage() {
           </div>
         )}
       </section>
+
+      {/* Favorite Courses */}
+      {favoriteCourses.length > 0 && (
+        <section className="card" style={{ padding: 'clamp(1.25rem, 3vw, 1.75rem)' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
+            <h2 className="section-title" style={{ fontSize: '1.3rem', display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
+              <Bookmark size={18} style={{ color: 'var(--accent-primary)' }} />
+              Избранные курсы ({favoriteCourses.length})
+            </h2>
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+            {favoriteCourses.map((course) => {
+              const prog = getCourseProgress(course);
+              return (
+                <div key={course.id} className="profile-course-row">
+                  <div>
+                    <span className="badge badge-accent" style={{ marginBottom: '0.25rem' }}>
+                      {course.category}
+                    </span>
+                    <div>
+                      <Link to={`/course/${course.id}`} style={{ fontWeight: 700, fontSize: '0.96rem' }}>
+                        {course.title}
+                      </Link>
+                    </div>
+                  </div>
+                  <ProgressBar percent={prog.percent} label={`${prog.completedCount} из ${prog.totalCount} уроков`} />
+                  <Link
+                    to={`/course/${course.id}/lesson/${prog.nextLessonId}`}
+                    className="btn btn-primary btn-sm"
+                  >
+                    {prog.percent > 0 ? 'Продолжить' : 'Начать'}
+                    <ArrowRight size={14} />
+                  </Link>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {/* Courses Progress List */}
       <section className="card" style={{ padding: 'clamp(1.25rem, 3vw, 1.75rem)' }}>

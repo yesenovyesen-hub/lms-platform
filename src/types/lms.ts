@@ -82,12 +82,21 @@ export interface QuizAttempt {
   completedAt: string;
 }
 
+export interface LessonBookmark {
+  id: string;
+  timeSec: number;
+  label: string;
+}
+
 export interface LmsState {
   studentName: string;
   studentEmail: string;
   completedLessonIds: string[];
   quizAttempts: Record<string, QuizAttempt>;
   lessonNotes: Record<string, string>;
+  lessonBookmarks: Record<string, LessonBookmark[]>;
+  favoriteCourseIds: string[];
+  focusSessionsCount: number;
   customReviews: Record<string, CourseReview[]>;
   lastVisited: { courseId: string; lessonId: string } | null;
 }

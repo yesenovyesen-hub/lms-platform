@@ -5,12 +5,12 @@ import { CourseCard } from '../components/CourseCard';
 import { useLms } from '../context/LmsContext';
 import { ALL_CATEGORIES, ALL_LEVELS, COURSES } from '../data/courses';
 
-type StatusFilter = 'all' | 'in-progress' | 'completed' | 'not-started';
+type StatusFilter = 'all' | 'in-progress' | 'completed' | 'not-started' | 'favorites';
 type SortKey = 'popular' | 'rating' | 'duration' | 'progress';
 
 export function CatalogPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const { getCourseProgress } = useLms();
+  const { getCourseProgress, isCourseFavorite, state } = useLms();
 
   const initialCategory = searchParams.get('category') || 'Все';
   const validInitialCategory = (ALL_CATEGORIES as readonly string[]).includes(initialCategory)
@@ -53,6 +53,7 @@ export function CatalogPage() {
       if (statusFilter === 'completed' && !prog.isCompleted) return false;
       if (statusFilter === 'in-progress' && (prog.percent === 0 || prog.isCompleted)) return false;
       if (statusFilter === 'not-started' && prog.percent > 0) return false;
+      if (statusFilter === 'favorites' && !isCourseFavorite(course.id)) return false;
 
       if (normalizedQuery) {
         const haystack = [
@@ -76,7 +77,7 @@ export function CatalogPage() {
       if (sortBy === 'progress') return getCourseProgress(b).percent - getCourseProgress(a).percent;
       return b.studentsCount - a.studentsCount;
     });
-  }, [category, getCourseProgress, level, query, sortBy, statusFilter]);
+  }, [category, getCourseProgress, isCourseFavorite, level, query, sortBy, statusFilter]);
 
   const hasActiveFilters =
     query.trim() !== '' ||
@@ -149,6 +150,7 @@ export function CatalogPage() {
             aria-label="Статус прохождения"
           >
             <option value="all">Все статусы</option>
+            <option value="favorites">Избранное ({state.favoriteCourseIds.length})</option>
             <option value="in-progress">В процессе</option>
             <option value="completed">Завершённые</option>
             <option value="not-started">Ещё не начатые</option>
