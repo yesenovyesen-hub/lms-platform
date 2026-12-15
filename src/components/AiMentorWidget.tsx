@@ -7,6 +7,7 @@ import {
   getSuggestedPrompts,
   resolveRouteContext,
   type AiActionLink,
+  type AiReply,
 } from '../utils/aiMentor';
 import { CodeHighlight } from './CodeHighlight';
 
@@ -16,6 +17,33 @@ interface ChatMessage {
   text: string;
   code?: string;
   actions?: AiActionLink[];
+}
+
+interface RemoteAiStatus {
+  checked: boolean;
+  configured: boolean;
+  provider: string;
+  model: string;
+}
+
+const RAILWAY_API_BASE = 'https://potok-lms-production.up.railway.app';
+
+function getApiBase(): string {
+  if (typeof window === 'undefined') return RAILWAY_API_BASE;
+  const host = window.location.hostname;
+  if (host === 'potok-lms-production.up.railway.app') return '';
+  if (host === '127.0.0.1' || host === 'localhost') {
+    return window.location.port === '3000' ? '' : RAILWAY_API_BASE;
+  }
+  return RAILWAY_API_BASE;
+}
+
+function formatProviderBadge(status: RemoteAiStatus): string {
+  if (!status.configured) return 'Автономный AI';
+  if (status.provider === 'gemini') return `Gemini · ${status.model}`;
+  if (status.provider === 'openai') return `OpenAI · ${status.model}`;
+  if (status.provider === 'anthropic') return `Claude · ${status.model}`;
+  return 'Облачный AI';
 }
 
 export function openAiMentor(prompt?: string) {
@@ -29,6 +57,12 @@ export function AiMentorWidget() {
   const [isOpen, setIsOpen] = useState(false);
   const [input, setInput] = useState('');
   const [isTyping, setIsTyping] = useState(false);
+  const [remoteStatus, setRemoteStatus] = useState<RemoteAiStatus>({
+    checked: false,
+    configured: false,
+    provider: 'local-fallback',
+    model: 'potok-rag-local',
+  });
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       id: 'welcome',
@@ -70,39 +104,57 @@ export function AiMentorWidget() {
   useEffect(() => () => clearTimer(), []);
 
   useEffect(() => {
+    if (!isOpen || remoteStatus.checked) return;
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 4000);
+
+    fetch(`${getApiBase()}/api/ai/health`, { signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data && typeof data.configured === 'boolean') {
+          setRemoteStatus({
+            checked: true,
+            configured: data.configured,
+            provider: String(data.provider || 'local-fallback'),
+            model: String(data.model || 'potok-rag-local'),
+          });
+        } else {
+          setRemoteStatus((prev) => ({ ...prev, checked: true }));
+        }
+      })
+      .catch(() => {
+        setRemoteStatus((prev) => ({ ...prev, checked: true }));
+      })
+      .finally(() => window.clearTimeout(timeoutId));
+
+    return () => {
+      window.clearTimeout(timeoutId);
+      controller.abort();
+    };
+  }, [isOpen, remoteStatus.checked]);
+
+  useEffect(() => {
     if (listRef.current) {
       listRef.current.scrollTop = listRef.current.scrollHeight;
     }
   }, [messages, isOpen]);
 
-  const sendQuestion = (rawText: string) => {
-    const trimmed = rawText.trim();
-    if (!trimmed || isTyping) return;
-
-    const userMsg: ChatMessage = {
-      id: `u-${Date.now()}`,
-      role: 'user',
-      text: trimmed,
-    };
-    const reply = generateAiMentorReply(trimmed, aiContext);
-    const botId = `a-${Date.now() + 1}`;
-
-    setInput('');
+  const streamReplyToMessage = (botId: string, reply: AiReply) => {
     const prefersReduced =
       typeof window !== 'undefined' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     if (prefersReduced) {
-      setMessages((prev) => [
-        ...prev,
-        userMsg,
-        { id: botId, role: 'assistant', text: reply.text, code: reply.code, actions: reply.actions },
-      ]);
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === botId
+            ? { ...m, text: reply.text, code: reply.code, actions: reply.actions }
+            : m,
+        ),
+      );
+      setIsTyping(false);
       return;
     }
-
-    setIsTyping(true);
-    setMessages((prev) => [...prev, userMsg, { id: botId, role: 'assistant', text: '' }]);
 
     const words = reply.text.split(/(\s+)/);
     let idx = 0;
@@ -130,7 +182,66 @@ export function AiMentorWidget() {
         clearTimer();
         setIsTyping(false);
       }
-    }, 28);
+    }, 24);
+  };
+
+  const sendQuestion = async (rawText: string) => {
+    const trimmed = rawText.trim();
+    if (!trimmed || isTyping) return;
+
+    const userMsg: ChatMessage = {
+      id: `u-${Date.now()}`,
+      role: 'user',
+      text: trimmed,
+    };
+    const botId = `a-${Date.now() + 1}`;
+    const localReply = generateAiMentorReply(trimmed, aiContext);
+
+    setInput('');
+    setIsTyping(true);
+    setMessages((prev) => [...prev, userMsg, { id: botId, role: 'assistant', text: '' }]);
+
+    if (remoteStatus.configured) {
+      try {
+        const recentHistory = messages
+          .filter((m) => m.id !== 'welcome' && m.text.trim())
+          .slice(-4)
+          .map((m) => ({ role: m.role, text: m.text }));
+
+        const res = await fetch(`${getApiBase()}/api/ai`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            message: trimmed,
+            history: recentHistory,
+            context: {
+              courseTitle: aiContext.course?.title ?? '',
+              lessonTitle: aiContext.lesson?.title ?? '',
+              lessonSummary: aiContext.lesson?.summaryIntro ?? '',
+              overallPercent: aiContext.overallPercent,
+              completedLessons: aiContext.completedLessons,
+              totalLessons: aiContext.totalLessons,
+              isQuizPage: aiContext.isQuizPage,
+            },
+          }),
+        });
+
+        if (res.ok) {
+          const data = (await res.json()) as { text?: string };
+          if (data.text?.trim()) {
+            streamReplyToMessage(botId, {
+              text: data.text.trim(),
+              actions: localReply.actions,
+            });
+            return;
+          }
+        }
+      } catch {
+        // Silent fallback to local RAG mentor so the user never sees an error
+      }
+    }
+
+    streamReplyToMessage(botId, localReply);
   };
 
   useEffect(() => {
@@ -138,7 +249,7 @@ export function AiMentorWidget() {
       const custom = event as CustomEvent<{ prompt?: string }>;
       setIsOpen(true);
       if (custom.detail?.prompt) {
-        window.setTimeout(() => sendQuestion(custom.detail.prompt!), 80);
+        window.setTimeout(() => void sendQuestion(custom.detail.prompt!), 80);
       } else {
         window.setTimeout(() => inputRef.current?.focus(), 80);
       }
@@ -149,7 +260,7 @@ export function AiMentorWidget() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    sendQuestion(input);
+    void sendQuestion(input);
   };
 
   const handleResetChat = () => {
@@ -176,22 +287,20 @@ export function AiMentorWidget() {
               <div style={{ minWidth: 0 }}>
                 <div style={{ fontWeight: 800, fontSize: '0.92rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
                   Поток AI
-                  <span className="ai-online-dot" title="Онлайн · Автономный режим" />
+                  <span className="ai-online-dot" title={formatProviderBadge(remoteStatus)} />
                 </div>
                 <div
                   className="text-muted"
                   style={{
-                    fontSize: '0.74rem',
+                    fontSize: '0.73rem',
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',
                     whiteSpace: 'nowrap',
                   }}
                 >
                   {routeCtx.lesson
-                    ? `Контекст: Урок ${routeCtx.lesson.order}`
-                    : routeCtx.course
-                      ? `Контекст: ${routeCtx.course.category}`
-                      : 'Наставник и техподдержка'}
+                    ? `Урок ${routeCtx.lesson.order} · ${formatProviderBadge(remoteStatus)}`
+                    : formatProviderBadge(remoteStatus)}
                 </div>
               </div>
             </div>
@@ -224,7 +333,7 @@ export function AiMentorWidget() {
             {messages.map((msg) => (
               <div key={msg.id} className={`ai-bubble ${msg.role}`}>
                 <div style={{ whiteSpace: 'pre-line' }}>
-                  {msg.text || <span className="text-muted">Печатает...</span>}
+                  {msg.text || <span className="text-muted">Думает...</span>}
                 </div>
 
                 {msg.code && (
@@ -260,7 +369,7 @@ export function AiMentorWidget() {
                 type="button"
                 className="ai-chip"
                 disabled={isTyping}
-                onClick={() => sendQuestion(prompt)}
+                onClick={() => void sendQuestion(prompt)}
               >
                 {prompt}
               </button>
