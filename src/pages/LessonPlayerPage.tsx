@@ -12,13 +12,17 @@ import {
   Download,
   FileText,
   Lock,
+  Music,
   Pause,
   Play,
   RotateCcw,
   RotateCw,
   Sparkles,
   StickyNote,
+  Subtitles,
   Trash2,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import { openAiMentor } from '../components/AiMentorWidget';
 import { CodeHighlight } from '../components/CodeHighlight';
@@ -26,6 +30,8 @@ import { PomodoroTimer } from '../components/PomodoroTimer';
 import { ProgressBar } from '../components/ProgressBar';
 import { useLms } from '../context/LmsContext';
 import { getCourseById, getLessonById } from '../data/courses';
+import { getChapterScript } from '../data/lessonNarrations';
+import { useChillVoiceover } from '../hooks/useChillVoiceover';
 
 function formatTime(totalSec: number): string {
   const safe = Math.max(0, Math.floor(totalSec));
@@ -53,6 +59,7 @@ export function LessonPlayerPage() {
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentSec, setCurrentSec] = useState(0);
   const [speed, setSpeed] = useState(1);
+  const [showSubtitles, setShowSubtitles] = useState(true);
   const [activeTab, setActiveTab] = useState<'summary' | 'notes'>('summary');
   const [copied, setCopied] = useState(false);
 
@@ -84,6 +91,60 @@ export function LessonPlayerPage() {
     return () => window.clearInterval(interval);
   }, [isPlaying, lesson, speed]);
 
+  const { currentChapter, currentChapterIndex } = useMemo(() => {
+    if (!lesson || lesson.chapters.length === 0) {
+      return { currentChapter: null, currentChapterIndex: 0 };
+    }
+    let idx = 0;
+    for (let i = 0; i < lesson.chapters.length; i += 1) {
+      if (currentSec >= lesson.chapters[i].timeSec) idx = i;
+    }
+    return { currentChapter: lesson.chapters[idx], currentChapterIndex: idx };
+  }, [currentSec, lesson]);
+
+  const chapterCues = useMemo(() => {
+    if (!course || !lesson) return [];
+    return getChapterScript(course, lesson, currentChapterIndex);
+  }, [course, lesson, currentChapterIndex]);
+
+  const { activeCue, activeCueIndex } = useMemo(() => {
+    if (!currentChapter || chapterCues.length === 0) {
+      return { activeCue: null, activeCueIndex: -1 };
+    }
+    const offset = Math.max(0, currentSec - currentChapter.timeSec);
+    let idx = chapterCues.length - 1;
+    for (let i = 0; i < chapterCues.length; i += 1) {
+      if (offset >= chapterCues[i].startOffsetSec && offset < chapterCues[i].endOffsetSec) {
+        idx = i;
+        break;
+      }
+    }
+    return { activeCue: chapterCues[idx], activeCueIndex: idx };
+  }, [chapterCues, currentChapter, currentSec]);
+
+  const activeCueKey =
+    lesson && activeCueIndex >= 0
+      ? `${lesson.id}:${currentChapterIndex}:${activeCueIndex}`
+      : null;
+
+  const {
+    isSupported: voiceSupported,
+    isMuted,
+    toggleMute,
+    voiceName,
+    availableRuVoices,
+    selectedVoiceUri,
+    setSelectedVoiceUri,
+    isSpeaking,
+    ambientOn,
+    toggleAmbient,
+  } = useChillVoiceover({
+    activeText: activeCue?.text ?? null,
+    cueKey: activeCueKey,
+    isPlaying: isPlaying && unlocked,
+    speed,
+  });
+
   useEffect(() => {
     if (!lesson || !unlocked) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -108,20 +169,17 @@ export function LessonPlayerPage() {
       } else if (e.key === 'ArrowRight') {
         e.preventDefault();
         setCurrentSec((s) => Math.min(lesson.videoDurationSec, s + 15));
+      } else if (!e.ctrlKey && !e.metaKey && !e.altKey && e.code === 'KeyM') {
+        e.preventDefault();
+        toggleMute();
+      } else if (!e.ctrlKey && !e.metaKey && !e.altKey && e.code === 'KeyC') {
+        e.preventDefault();
+        setShowSubtitles((v) => !v);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [lesson, unlocked]);
-
-  const currentChapter = useMemo(() => {
-    if (!lesson) return null;
-    let active = lesson.chapters[0];
-    for (const ch of lesson.chapters) {
-      if (currentSec >= ch.timeSec) active = ch;
-    }
-    return active;
-  }, [currentSec, lesson]);
+  }, [lesson, toggleMute, unlocked]);
 
   if (!course || !lesson) {
     return (
@@ -346,6 +404,41 @@ export function LessonPlayerPage() {
                 </div>
               )}
 
+              {/* Live Subtitles (CC) overlay bar */}
+              {showSubtitles && activeCue && (
+                <div
+                  className={`subtitle-bar ${isSpeaking ? 'speaking' : ''}`}
+                  role="region"
+                  aria-label="Синхронизированные субтитры лекции"
+                  aria-live="polite"
+                >
+                  <div className="subtitle-bar-head">
+                    <span className="subtitle-instructor-badge">
+                      <span
+                        className={`speaking-pulse-dot ${isSpeaking ? 'active' : ''}`}
+                        aria-hidden="true"
+                      />
+                      <span aria-hidden="true">🎙</span>
+                      <span>{course.instructor.name}</span>
+                    </span>
+                    <span className="subtitle-meta">
+                      {isMuted
+                        ? 'Без звука · субтитры'
+                        : !voiceSupported
+                          ? 'Режим субтитров'
+                          : isSpeaking
+                            ? `Озвучка · ${voiceName}`
+                            : isPlaying
+                              ? `В эфире · ${voiceName}`
+                              : `Озвучка готова · ${voiceName}`}
+                    </span>
+                  </div>
+                  <p key={activeCue.text} className="subtitle-text subtitle-text-fade">
+                    {activeCue.text}
+                  </p>
+                </div>
+              )}
+
               {/* Chapter jump buttons */}
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
                 {lesson.chapters.map((ch) => {
@@ -394,7 +487,7 @@ export function LessonPlayerPage() {
               </div>
 
               <div className="controls-bar">
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                <div className="controls-group">
                   <button
                     type="button"
                     className="btn btn-primary btn-sm"
@@ -426,9 +519,65 @@ export function LessonPlayerPage() {
                   </button>
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+                <div className="controls-group player-audio-controls">
+                  <button
+                    type="button"
+                    className={`player-pill-btn ${!isMuted ? 'active' : ''}`}
+                    onClick={toggleMute}
+                    aria-pressed={!isMuted}
+                    aria-label={isMuted ? 'Включить озвучку (M)' : 'Выключить озвучку (M)'}
+                    title={isMuted ? 'Включить озвучку (M)' : 'Выключить озвучку (M)'}
+                  >
+                    {isMuted ? <VolumeX size={15} /> : <Volume2 size={15} />}
+                    <span>{isMuted ? 'Без звука' : 'Озвучка'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    className={`player-pill-btn ${showSubtitles ? 'active' : ''}`}
+                    onClick={() => setShowSubtitles((v) => !v)}
+                    aria-pressed={showSubtitles}
+                    aria-label={showSubtitles ? 'Скрыть субтитры (C)' : 'Показать субтитры (C)'}
+                    title={showSubtitles ? 'Скрыть субтитры (C)' : 'Показать субтитры (C)'}
+                  >
+                    <Subtitles size={15} />
+                    <span>CC</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    className={`player-pill-btn ${ambientOn ? 'active' : ''}`}
+                    onClick={toggleAmbient}
+                    aria-pressed={ambientOn}
+                    aria-label={ambientOn ? 'Выключить чилл-фон' : 'Включить мягкий чилл-фон'}
+                    title="Мягкий Lo-Fi фон во время лекции"
+                  >
+                    <Music size={14} />
+                    <span>Чилл-фон</span>
+                  </button>
+
+                  {availableRuVoices.length > 1 && (
+                    <select
+                      id="lesson-voice-select"
+                      name="lessonVoice"
+                      className="player-voice-select"
+                      value={selectedVoiceUri}
+                      onChange={(e) => setSelectedVoiceUri(e.target.value)}
+                      aria-label="Выбор голоса озвучки"
+                      title="Выбор голоса озвучки"
+                    >
+                      {availableRuVoices.map((voice) => (
+                        <option key={voice.voiceURI} value={voice.voiceURI}>
+                          {voice.label}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+
+                <div className="controls-group">
                   <span className="player-hotkey-hint" aria-hidden="true">
-                    Space · ←/→ ±15с
+                    Space · ←/→ · M · C
                   </span>
                   {[1, 1.25, 1.5, 2].map((rate) => (
                     <button
