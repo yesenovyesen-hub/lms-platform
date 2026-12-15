@@ -38,6 +38,12 @@ npm run build
 npm run preview
 ```
 
+## Живые деплои
+
+- **GitHub Pages:** https://yesenovyesen-hub.github.io/lms-platform/
+- **Railway:** https://potok-lms-production.up.railway.app/
+- **Cloudflare Workers:** https://potok-lms.sakura-mom-app.workers.dev/
+
 ## Деплой на GitHub Pages
 
 В репозитории настроен workflow [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml):
