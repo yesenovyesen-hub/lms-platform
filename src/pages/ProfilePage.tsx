@@ -3,9 +3,11 @@ import { Link } from 'react-router-dom';
 import {
   ArrowRight,
   Award,
+  BarChart3,
   Bookmark,
   CheckCircle2,
   ClipboardCheck,
+  Clock,
   Edit3,
   Flame,
   Lock,
@@ -14,6 +16,7 @@ import {
   Save,
   Sparkles,
   StickyNote,
+  Target,
   Trophy,
   User,
   UserPlus,
@@ -48,6 +51,30 @@ export function ProfilePage() {
   const attemptsList = Object.values(state.quizAttempts).reverse();
   const hasPerfectQuiz = attemptsList.some((a) => a.scorePercent === 100);
   const notesCount = Object.values(state.lessonNotes).filter((n) => n.trim().length > 0).length;
+  const bookmarksCount = Object.values(state.lessonBookmarks).reduce((sum, list) => sum + list.length, 0);
+
+  const avgQuizScore = attemptsList.length
+    ? Math.round(attemptsList.reduce((sum, a) => sum + a.scorePercent, 0) / attemptsList.length)
+    : 0;
+
+  const learnedMinutes = COURSES.flatMap((c) => c.lessons)
+    .filter((l) => state.completedLessonIds.includes(l.id))
+    .reduce((sum, l) => sum + l.durationMin, 0);
+
+  const totalPlatformMinutes = COURSES.flatMap((c) => c.lessons).reduce((sum, l) => sum + l.durationMin, 0);
+
+  const categoryMastery = (
+    ['Frontend', 'Backend', 'Дизайн', 'Базы данных', 'DevOps', 'AI & ML', 'Безопасность'] as const
+  ).map((cat) => {
+    const catCourses = COURSES.filter((c) => c.category === cat);
+    const totalLessons = catCourses.reduce((sum, c) => sum + c.lessons.length, 0);
+    const doneLessons = catCourses.reduce(
+      (sum, c) => sum + c.lessons.filter((l) => state.completedLessonIds.includes(l.id)).length,
+      0,
+    );
+    const percent = totalLessons ? Math.round((doneLessons / totalLessons) * 100) : 0;
+    return { category: cat, doneLessons, totalLessons, percent };
+  });
 
   const achievements = [
     {
@@ -296,6 +323,147 @@ export function ProfilePage() {
                 <AnimatedNumber value={completedCourses.length} />
               </div>
             </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Learning Analytics & Statistics */}
+      <section className="card" style={{ padding: 'clamp(1.25rem, 3vw, 1.75rem)' }} aria-label="Аналитика и статистика обучения">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap', marginBottom: '1.15rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
+            <span className="kpi-icon" aria-hidden="true">
+              <BarChart3 size={16} />
+            </span>
+            <div>
+              <h2 className="section-title" style={{ fontSize: '1.3rem', margin: 0 }}>
+                Аналитика и статистика обучения
+              </h2>
+              <p className="text-muted" style={{ fontSize: '0.82rem', margin: '0.15rem 0 0' }}>
+                Сводка по точности тестов, времени обучения и освоению 7 IT-направлений
+              </p>
+            </div>
+          </div>
+          <span className="badge badge-neutral tabular">
+            {COURSES.length} курсов · {overallProgress.totalLessons} урока
+          </span>
+        </div>
+
+        <div className="grid-4" style={{ marginBottom: '1.25rem' }}>
+          <div className="analytics-stat-box">
+            <div className="analytics-stat-head">
+              <span className="text-muted">Средний балл</span>
+              <Target size={14} style={{ color: 'var(--accent-primary)' }} />
+            </div>
+            <div className="analytics-stat-num tabular">
+              {attemptsList.length > 0 ? `${avgQuizScore}%` : '—'}
+            </div>
+            <div className="text-muted" style={{ fontSize: '0.75rem' }}>
+              По {attemptsList.length} попыткам тестов
+            </div>
+          </div>
+
+          <div className="analytics-stat-box">
+            <div className="analytics-stat-head">
+              <span className="text-muted">Время практики</span>
+              <Clock size={14} style={{ color: 'var(--accent-primary)' }} />
+            </div>
+            <div className="analytics-stat-num tabular">
+              {learnedMinutes} <span style={{ fontSize: '0.85rem', fontWeight: 600 }} className="text-muted">мин</span>
+            </div>
+            <div className="text-muted tabular" style={{ fontSize: '0.75rem' }}>
+              Из {totalPlatformMinutes} мин на платформе
+            </div>
+          </div>
+
+          <div className="analytics-stat-box">
+            <div className="analytics-stat-head">
+              <span className="text-muted">Заметки и метки</span>
+              <StickyNote size={14} style={{ color: 'var(--accent-primary)' }} />
+            </div>
+            <div className="analytics-stat-num tabular">
+              {notesCount + bookmarksCount}
+            </div>
+            <div className="text-muted tabular" style={{ fontSize: '0.75rem' }}>
+              {notesCount} консп. · {bookmarksCount} таймкод.
+            </div>
+          </div>
+
+          <div className="analytics-stat-box">
+            <div className="analytics-stat-head">
+              <span className="text-muted">Фокус Pomodoro</span>
+              <Flame size={14} style={{ color: 'var(--warm-accent)' }} />
+            </div>
+            <div className="analytics-stat-num tabular">
+              {state.focusSessionsCount}
+            </div>
+            <div className="text-muted" style={{ fontSize: '0.75rem' }}>
+              Завершённых фокус-сессий
+            </div>
+          </div>
+        </div>
+
+        <div className="analytics-split">
+          <div className="analytics-panel">
+            <div style={{ fontWeight: 700, fontSize: '0.9rem', marginBottom: '0.75rem' }}>
+              Освоение направлений
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.62rem' }}>
+              {categoryMastery.map((item) => (
+                <div key={item.category} className="mastery-row">
+                  <div className="mastery-row-head">
+                    <span style={{ fontWeight: 600, fontSize: '0.82rem' }}>{item.category}</span>
+                    <span className="text-muted tabular" style={{ fontSize: '0.78rem', fontWeight: 700 }}>
+                      {item.doneLessons}/{item.totalLessons} · {item.percent}%
+                    </span>
+                  </div>
+                  <div className="mastery-bar-track" role="progressbar" aria-valuenow={item.percent} aria-valuemin={0} aria-valuemax={100} aria-label={`${item.category}: ${item.percent}%`}>
+                    <div className="mastery-bar-fill" style={{ width: `${Math.max(item.percent, item.doneLessons > 0 ? 6 : 0)}%` }} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="analytics-panel">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
+              <span style={{ fontWeight: 700, fontSize: '0.9rem' }}>Динамика тестов</span>
+              <span className="text-muted" style={{ fontSize: '0.74rem' }}>Порог 70%</span>
+            </div>
+            {attemptsList.length > 0 ? (
+              <div className="quiz-chart" role="list" aria-label="Результаты последних тестов">
+                {attemptsList.slice(0, 8).reverse().map((att) => {
+                  const course = getCourseById(att.courseId);
+                  const lesson = course ? getLessonById(course, att.lessonId) : undefined;
+                  return (
+                    <div
+                      key={att.lessonId}
+                      role="listitem"
+                      className="quiz-chart-col"
+                      title={`${lesson?.title ?? att.lessonId}: ${att.scorePercent}%`}
+                    >
+                      <span className="quiz-chart-val tabular">{att.scorePercent}%</span>
+                      <div className="quiz-chart-track">
+                        <div
+                          className={`quiz-chart-bar ${att.passed ? 'passed' : 'failed'}`}
+                          style={{ height: `${Math.max(12, att.scorePercent)}%` }}
+                        />
+                      </div>
+                      <span className="quiz-chart-label tabular">У{lesson?.order ?? '?'}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="analytics-empty">
+                <p className="text-muted" style={{ margin: 0, fontSize: '0.84rem' }}>
+                  Сдайте первый тест — здесь появится график точности по каждому пройденному уроку.
+                </p>
+                <Link to="/catalog" className="btn btn-secondary btn-sm">
+                  Выбрать курс
+                  <ArrowRight size={14} />
+                </Link>
+              </div>
+            )}
           </div>
         </div>
       </section>

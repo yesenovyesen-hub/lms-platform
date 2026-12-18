@@ -40,6 +40,33 @@ function formatTime(totalSec: number): string {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
+const PLAYBACK_STORAGE_KEY = 'potok-lms-playback-v1';
+
+function readSavedTime(lessonId: string | undefined, maxSec: number): number {
+  if (!lessonId) return 0;
+  try {
+    const raw = localStorage.getItem(PLAYBACK_STORAGE_KEY);
+    if (!raw) return 0;
+    const map = JSON.parse(raw) as Record<string, number>;
+    const val = Number(map[lessonId]);
+    if (Number.isFinite(val) && val > 0 && val < maxSec - 3) return Math.floor(val);
+  } catch {
+    // ignore storage errors
+  }
+  return 0;
+}
+
+function saveLessonTime(lessonId: string, sec: number) {
+  try {
+    const raw = localStorage.getItem(PLAYBACK_STORAGE_KEY);
+    const map = raw ? (JSON.parse(raw) as Record<string, number>) : {};
+    map[lessonId] = Math.floor(sec);
+    localStorage.setItem(PLAYBACK_STORAGE_KEY, JSON.stringify(map));
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export function LessonPlayerPage() {
   const { courseId, lessonId } = useParams();
   const course = courseId ? getCourseById(courseId) : undefined;
@@ -65,9 +92,14 @@ export function LessonPlayerPage() {
 
   useEffect(() => {
     setIsPlaying(false);
-    setCurrentSec(0);
+    setCurrentSec(lesson ? readSavedTime(lesson.id, lesson.videoDurationSec) : 0);
     setCopied(false);
-  }, [courseId, lessonId]);
+  }, [courseId, lessonId, lesson]);
+
+  useEffect(() => {
+    if (!lesson) return;
+    saveLessonTime(lesson.id, currentSec >= lesson.videoDurationSec - 2 ? 0 : currentSec);
+  }, [lesson, currentSec]);
 
   const unlocked = course && lesson ? isLessonUnlocked(course, lesson.id) : false;
 
@@ -161,6 +193,7 @@ export function LessonPlayerPage() {
       if (document.querySelector('dialog[open]')) return;
 
       if (e.code === 'Space') {
+        if (target && (target.tagName === 'BUTTON' || target.tagName === 'A')) return;
         e.preventDefault();
         setIsPlaying((p) => !p);
       } else if (e.key === 'ArrowLeft') {
@@ -586,9 +619,9 @@ export function LessonPlayerPage() {
                       onClick={() => setSpeed(rate)}
                       className="tabular"
                       style={{
-                        border: '1px solid rgba(148,163,184,0.3)',
-                        background: speed === rate ? '#2dd4bf' : 'transparent',
-                        color: speed === rate ? '#06201e' : '#cbd5e1',
+                        border: '1px solid var(--stage-border)',
+                        background: speed === rate ? 'var(--stage-accent)' : 'transparent',
+                        color: speed === rate ? 'var(--stage-bg-deep)' : 'var(--stage-muted)',
                         borderRadius: '6px',
                         padding: '0.25rem 0.5rem',
                         fontSize: '0.78rem',

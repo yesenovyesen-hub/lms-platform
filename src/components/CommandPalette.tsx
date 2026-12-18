@@ -6,6 +6,7 @@ import {
   Compass,
   Home,
   Lock,
+  LogIn,
   Moon,
   PlayCircle,
   Search,
@@ -33,6 +34,7 @@ interface PaletteItem {
 export function CommandPalette({ open, onClose }: CommandPaletteProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const { theme, toggleTheme, isLessonUnlocked } = useLms();
 
@@ -145,6 +147,11 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
     setActiveIndex(0);
   }, [query]);
 
+  useEffect(() => {
+    const activeEl = listRef.current?.querySelector<HTMLElement>('.cmd-item.active');
+    activeEl?.scrollIntoView({ block: 'nearest' });
+  }, [activeIndex, open]);
+
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'ArrowDown') {
       e.preventDefault();
@@ -210,7 +217,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
         </button>
       </div>
 
-      <div className="cmd-list" role="listbox" aria-label="Результаты поиска">
+      <div ref={listRef} className="cmd-list" role="listbox" aria-label="Результаты поиска">
         {filtered.length > 0 ? (
           filtered.map((item, idx) => (
             <button
@@ -227,6 +234,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
                   {item.id === 'nav-home' && <Home size={16} />}
                   {item.id === 'nav-catalog' && <Compass size={16} />}
                   {item.id === 'nav-profile' && <User size={16} />}
+                  {item.id === 'nav-auth' && <LogIn size={16} />}
                   {item.id === 'act-theme' && (theme === 'light' ? <Moon size={16} /> : <Sun size={16} />)}
                   {item.kind === 'course' && <BookOpen size={16} />}
                   {item.kind === 'lesson' && (item.locked ? <Lock size={15} /> : <PlayCircle size={16} />)}

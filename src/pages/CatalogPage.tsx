@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { RotateCcw, Search, SlidersHorizontal } from 'lucide-react';
+import { RotateCcw, Search, SlidersHorizontal, X } from 'lucide-react';
 import { CourseCard } from '../components/CourseCard';
 import { useLms } from '../context/LmsContext';
 import { ALL_CATEGORIES, ALL_LEVELS, COURSES } from '../data/courses';
@@ -12,33 +12,65 @@ export function CatalogPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { getCourseProgress, isCourseFavorite, state } = useLms();
 
-  const initialCategory = searchParams.get('category') || 'Все';
-  const validInitialCategory = (ALL_CATEGORIES as readonly string[]).includes(initialCategory)
-    ? initialCategory
-    : 'Все';
+  const rawCategory = searchParams.get('category') || 'Все';
+  const category = (ALL_CATEGORIES as readonly string[]).includes(rawCategory) ? rawCategory : 'Все';
+  const rawLevel = searchParams.get('level') || 'Все уровни';
+  const level = (ALL_LEVELS as readonly string[]).includes(rawLevel) ? rawLevel : 'Все уровни';
+  const urlQuery = searchParams.get('q') || '';
+  const [query, setQuery] = useState(urlQuery);
 
-  const [query, setQuery] = useState('');
-  const [category, setCategory] = useState<string>(validInitialCategory);
-  const [level, setLevel] = useState<string>('Все уровни');
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
-  const [sortBy, setSortBy] = useState<SortKey>('popular');
+  useEffect(() => {
+    setQuery(urlQuery);
+  }, [urlQuery]);
 
-  const handleCategoryChange = (nextCategory: string) => {
-    setCategory(nextCategory);
-    if (nextCategory === 'Все') {
-      searchParams.delete('category');
-    } else {
-      searchParams.set('category', nextCategory);
-    }
-    setSearchParams(searchParams, { replace: true });
+  useEffect(() => {
+    if (query === urlQuery) return;
+    const timer = window.setTimeout(() => {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          if (!query.trim()) next.delete('q');
+          else next.set('q', query);
+          return next;
+        },
+        { replace: true },
+      );
+    }, 180);
+    return () => window.clearTimeout(timer);
+  }, [query, urlQuery, setSearchParams]);
+
+  const rawStatus = searchParams.get('status') || 'all';
+  const statusFilter: StatusFilter = (
+    ['all', 'in-progress', 'completed', 'not-started', 'favorites'] as const
+  ).includes(rawStatus as StatusFilter)
+    ? (rawStatus as StatusFilter)
+    : 'all';
+  const rawSort = searchParams.get('sort') || 'popular';
+  const sortBy: SortKey = (['popular', 'rating', 'duration', 'progress'] as const).includes(
+    rawSort as SortKey,
+  )
+    ? (rawSort as SortKey)
+    : 'popular';
+
+  const updateParam = (key: string, value: string, defaultVal: string) => {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (!value || value === defaultVal) {
+          next.delete(key);
+        } else {
+          next.set(key, value);
+        }
+        return next;
+      },
+      { replace: true },
+    );
   };
+
+  const handleCategoryChange = (nextCategory: string) => updateParam('category', nextCategory, 'Все');
 
   const resetFilters = () => {
     setQuery('');
-    setCategory('Все');
-    setLevel('Все уровни');
-    setStatusFilter('all');
-    setSortBy('popular');
     setSearchParams({}, { replace: true });
   };
 
@@ -117,13 +149,28 @@ export function CatalogPage() {
             <input
               id="catalog-search"
               name="query"
-              type="search"
+              type="text"
               className="field-input has-icon"
+              style={query ? { paddingRight: '2.4rem' } : undefined}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Поиск по курсу, тегу или автору..."
               aria-label="Поиск по каталогу курсов"
             />
+            {query && (
+              <button
+                type="button"
+                className="input-clear-btn"
+                onClick={() => {
+                  setQuery('');
+                  updateParam('q', '', '');
+                }}
+                aria-label="Очистить поиск"
+                title="Очистить поиск"
+              >
+                <X size={15} />
+              </button>
+            )}
           </div>
 
           <select
@@ -131,7 +178,7 @@ export function CatalogPage() {
             name="level"
             className="field-select"
             value={level}
-            onChange={(e) => setLevel(e.target.value)}
+            onChange={(e) => updateParam('level', e.target.value, 'Все уровни')}
             aria-label="Уровень сложности"
           >
             {ALL_LEVELS.map((lvl) => (
@@ -146,7 +193,7 @@ export function CatalogPage() {
             name="status"
             className="field-select"
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
+            onChange={(e) => updateParam('status', e.target.value, 'all')}
             aria-label="Статус прохождения"
           >
             <option value="all">Все статусы</option>
@@ -161,7 +208,7 @@ export function CatalogPage() {
             name="sort"
             className="field-select"
             value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as SortKey)}
+            onChange={(e) => updateParam('sort', e.target.value, 'popular')}
             aria-label="Сортировка"
           >
             <option value="popular">Сначала популярные</option>

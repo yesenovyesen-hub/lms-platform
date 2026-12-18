@@ -5,7 +5,9 @@ export type CourseCategory =
   | 'Backend'
   | 'Дизайн'
   | 'Базы данных'
-  | 'DevOps';
+  | 'DevOps'
+  | 'AI & ML'
+  | 'Безопасность';
 
 export interface VideoChapter {
   timeSec: number;

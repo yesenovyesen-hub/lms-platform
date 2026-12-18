@@ -1,17 +1,20 @@
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
+  ArrowUpRight,
   Award,
   BookOpen,
   CheckCircle2,
   ClipboardCheck,
   Compass,
   PlayCircle,
-  Sparkles,
+  TrendingUp,
 } from 'lucide-react';
 import { AnimatedNumber } from '../components/AnimatedNumber';
+import { CourseArtwork } from '../components/CourseArtwork';
 import { CourseCard } from '../components/CourseCard';
 import { ProgressBar } from '../components/ProgressBar';
+import { ProgressRing } from '../components/ProgressRing';
 import { useLms } from '../context/LmsContext';
 import { COURSES, getCourseById } from '../data/courses';
 
@@ -20,9 +23,17 @@ export function HomePage() {
 
   const lastCourse = state.lastVisited ? getCourseById(state.lastVisited.courseId) : COURSES[0];
   const lastCourseProgress = lastCourse ? getCourseProgress(lastCourse) : null;
+  const activeLesson =
+    lastCourse && lastCourseProgress
+      ? lastCourse.lessons.find(
+          (l) => l.id === (state.lastVisited?.lessonId ?? lastCourseProgress.nextLessonId),
+        ) ?? lastCourse.lessons[0]
+      : null;
   const featuredCourses = COURSES.slice(0, 3);
 
-  const categoryStats = (['Frontend', 'Backend', 'Дизайн', 'Базы данных', 'DevOps'] as const).map(
+  const categoryStats = (
+    ['Frontend', 'Backend', 'Дизайн', 'Базы данных', 'DevOps', 'AI & ML', 'Безопасность'] as const
+  ).map(
     (category) => ({
       category,
       count: COURSES.filter((c) => c.category === category).length,
@@ -33,24 +44,24 @@ export function HomePage() {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-10)' }}>
       {/* Hero */}
       <section className="hero-panel">
-        <div>
+        <div className="hero-copy">
           <span className="hero-eyebrow">
-            <Sparkles size={14} />
-            Пошаговое обучение с проверкой знаний
+            <span className="hero-pulse-dot" aria-hidden="true" />
+            {COURSES.length} курсов · {overallProgress.totalLessons} уроков · Поток AI
           </span>
-          <h1 className="page-title">
+          <h1 className="page-title hero-display">
             Осваивайте IT-навыки через практику, тесты и{' '}
             <span className="hero-title-accent">живой прогресс</span>
           </h1>
           <p className="hero-lead">
-            Каждый курс разбит на короткие уроки с видео-слайдами, конспектом и тестом.
-            Сдайте тест от 70% — и система сразу откроет следующий урок, обновит ваш прогресс и
-            выдаст именной сертификат.
+            Короткие интерактивные уроки с видео-слайдами, примерами кода и ИИ-наставником.
+            Сдайте тест от 70% — система откроет следующий модуль и соберёт именной диплом.
           </p>
           <div className="hero-actions">
-            <Link to="/catalog" className="btn btn-primary">
+            <Link to="/catalog" className="btn btn-primary btn-arrow-slide">
               <Compass size={18} />
               Открыть каталог курсов
+              <ArrowRight size={16} />
             </Link>
             {lastCourse && lastCourseProgress && (
               <Link
@@ -64,99 +75,136 @@ export function HomePage() {
               </Link>
             )}
           </div>
+
+          <div className="hero-rail" aria-label="Как устроено обучение">
+            <div className="hero-rail-item">
+              <span className="hero-rail-num">01</span>
+              <span>Плеер и конспект</span>
+            </div>
+            <span className="hero-rail-sep" aria-hidden="true">→</span>
+            <div className="hero-rail-item">
+              <span className="hero-rail-num">02</span>
+              <span>Тест ≥ 70%</span>
+            </div>
+            <span className="hero-rail-sep" aria-hidden="true">→</span>
+            <div className="hero-rail-item">
+              <span className="hero-rail-num">03</span>
+              <span>Диплом SVG/PDF</span>
+            </div>
+          </div>
         </div>
 
-        <aside className="hero-preview-card" aria-label="Как работает обучение">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-            <strong style={{ fontSize: '0.95rem' }}>Механика платформы</strong>
-            <span className="badge badge-accent tabular">{overallProgress.percent}% освоено</span>
-          </div>
-
-          <div className="flow-step">
-            <div className="flow-step-icon">
-              <PlayCircle size={18} />
-            </div>
-            <div>
-              <div style={{ fontWeight: 700, fontSize: '0.92rem' }}>1. Плеер урока и конспект</div>
-              <div className="text-muted" style={{ fontSize: '0.82rem' }}>
-                Главы с таймкодами, примеры кода и ваши личные заметки.
+        {lastCourse && lastCourseProgress && (
+          <aside className="hero-spotlight" aria-label="Активный курс">
+            <div className="hero-spotlight-media">
+              <CourseArtwork
+                category={lastCourse.category}
+                accentHue={lastCourse.accentHue}
+                courseId={lastCourse.id}
+              />
+              <span className="hero-spotlight-pill">
+                {overallProgress.completedLessons > 0 ? 'В процессе' : 'Рекомендуемый старт'}
+              </span>
+              <div className="hero-spotlight-ring">
+                <ProgressRing percent={lastCourseProgress.percent} size={42} strokeWidth={4} />
               </div>
             </div>
-          </div>
 
-          <div className="flow-step">
-            <div className="flow-step-icon">
-              <ClipboardCheck size={18} />
-            </div>
-            <div>
-              <div style={{ fontWeight: 700, fontSize: '0.92rem' }}>2. Интерактивный тест</div>
-              <div className="text-muted" style={{ fontSize: '0.82rem' }}>
-                Успешная сдача (≥ 70%) автоматически разблокирует следующий урок.
+            <div className="hero-spotlight-body">
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
+                <span className="badge badge-accent">{lastCourse.category}</span>
+                <span className="text-muted tabular" style={{ fontSize: '0.78rem', fontWeight: 700 }}>
+                  {lastCourseProgress.completedCount} / {lastCourseProgress.totalCount} уроков
+                </span>
+              </div>
+
+              <div className="hero-spotlight-title">{lastCourse.title}</div>
+
+              {activeLesson && (
+                <div className="hero-spotlight-lesson">
+                  <PlayCircle size={15} style={{ color: 'var(--accent-primary)', flexShrink: 0 }} />
+                  <span>
+                    Урок {activeLesson.order}. {activeLesson.title}
+                  </span>
+                </div>
+              )}
+
+              <ProgressBar percent={lastCourseProgress.percent} showValue={false} />
+
+              <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.2rem' }}>
+                <Link
+                  to={`/course/${lastCourse.id}/lesson/${activeLesson?.id ?? lastCourseProgress.nextLessonId}`}
+                  className="btn btn-primary btn-sm btn-arrow-slide"
+                  style={{ flex: 1 }}
+                >
+                  {lastCourseProgress.percent > 0 ? 'Продолжить' : 'Открыть урок'}
+                  <ArrowRight size={15} />
+                </Link>
+                <Link to={`/course/${lastCourse.id}`} className="btn btn-secondary btn-sm">
+                  Программа
+                </Link>
               </div>
             </div>
-          </div>
-
-          <div className="flow-step">
-            <div className="flow-step-icon">
-              <Award size={18} />
-            </div>
-            <div>
-              <div style={{ fontWeight: 700, fontSize: '0.92rem' }}>3. Прогресс и сертификат</div>
-              <div className="text-muted" style={{ fontSize: '0.82rem' }}>
-                Профиль обновляется мгновенно, а после 100% курса открывается сертификат.
-              </div>
-            </div>
-          </div>
-        </aside>
+          </aside>
+        )}
       </section>
 
       {/* Live student summary strip */}
       <section aria-label="Ваша сводка" className="grid-4 stagger-grid">
-        <div className="card" style={{ padding: '1.15rem 1.25rem' }}>
-          <div className="text-muted" style={{ fontSize: '0.82rem', fontWeight: 600 }}>
-            Общий прогресс
+        <div className="card kpi-card">
+          <div className="kpi-header">
+            <span className="kpi-label">Общий прогресс</span>
+            <span className="kpi-icon" aria-hidden="true">
+              <TrendingUp size={15} />
+            </span>
           </div>
-          <div
-            className="tabular"
-            style={{ fontSize: '1.65rem', fontWeight: 800, marginBlock: '0.2rem 0.55rem' }}
-          >
+          <div className="kpi-value tabular">
             <AnimatedNumber value={overallProgress.percent} suffix="%" />
           </div>
           <ProgressBar percent={overallProgress.percent} showValue={false} />
         </div>
 
-        <div className="card" style={{ padding: '1.15rem 1.25rem' }}>
-          <div className="text-muted" style={{ fontSize: '0.82rem', fontWeight: 600 }}>
-            Пройдено уроков
+        <div className="card kpi-card">
+          <div className="kpi-header">
+            <span className="kpi-label">Пройдено уроков</span>
+            <span className="kpi-icon" aria-hidden="true">
+              <BookOpen size={15} />
+            </span>
           </div>
-          <div className="tabular" style={{ fontSize: '1.65rem', fontWeight: 800, marginTop: '0.2rem' }}>
+          <div className="kpi-value tabular">
             <AnimatedNumber value={overallProgress.completedLessons} />{' '}
             <span className="text-muted" style={{ fontSize: '1rem', fontWeight: 600 }}>
               / {overallProgress.totalLessons}
             </span>
           </div>
-          <div className="text-muted" style={{ fontSize: '0.8rem', marginTop: '0.35rem' }}>
+          <div className="text-muted" style={{ fontSize: '0.8rem' }}>
             Открывайте уроки тестами
           </div>
         </div>
 
-        <div className="card" style={{ padding: '1.15rem 1.25rem' }}>
-          <div className="text-muted" style={{ fontSize: '0.82rem', fontWeight: 600 }}>
-            Сдано тестов
+        <div className="card kpi-card">
+          <div className="kpi-header">
+            <span className="kpi-label">Сдано тестов</span>
+            <span className="kpi-icon" aria-hidden="true">
+              <CheckCircle2 size={15} />
+            </span>
           </div>
-          <div className="tabular" style={{ fontSize: '1.65rem', fontWeight: 800, marginTop: '0.2rem' }}>
+          <div className="kpi-value tabular">
             <AnimatedNumber value={overallProgress.passedQuizzesCount} />
           </div>
-          <div className="text-muted" style={{ fontSize: '0.8rem', marginTop: '0.35rem' }}>
+          <div className="text-muted" style={{ fontSize: '0.8rem' }}>
             Проходной порог — 70%
           </div>
         </div>
 
-        <div className="card" style={{ padding: '1.15rem 1.25rem' }}>
-          <div className="text-muted" style={{ fontSize: '0.82rem', fontWeight: 600 }}>
-            Сертификаты
+        <div className="card kpi-card">
+          <div className="kpi-header">
+            <span className="kpi-label">Сертификаты</span>
+            <span className="kpi-icon" aria-hidden="true">
+              <Award size={15} />
+            </span>
           </div>
-          <div className="tabular" style={{ fontSize: '1.65rem', fontWeight: 800, marginTop: '0.2rem' }}>
+          <div className="kpi-value tabular">
             <AnimatedNumber value={overallProgress.completedCoursesCount} />{' '}
             <span className="text-muted" style={{ fontSize: '1rem', fontWeight: 600 }}>
               / {COURSES.length}
@@ -171,7 +219,6 @@ export function HomePage() {
               display: 'inline-flex',
               alignItems: 'center',
               gap: '0.25rem',
-              marginTop: '0.35rem',
             }}
           >
             В личный кабинет <ArrowRight size={13} />
@@ -235,18 +282,23 @@ export function HomePage() {
           </span>
         </div>
 
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.65rem' }}>
+        <div className="category-bento-grid">
           {categoryStats.map((item) => (
             <Link
               key={item.category}
               to={`/catalog?category=${encodeURIComponent(item.category)}`}
-              className="btn btn-secondary btn-sm"
+              className="category-tile"
             >
-              <BookOpen size={15} style={{ color: 'var(--accent-primary)' }} />
-              {item.category}
-              <span className="badge badge-neutral tabular" style={{ marginLeft: '0.25rem' }}>
-                {item.count}
-              </span>
+              <div className="category-tile-top">
+                <span className="kpi-icon" aria-hidden="true">
+                  <ClipboardCheck size={15} />
+                </span>
+                <ArrowUpRight size={16} className="category-tile-arrow" aria-hidden="true" />
+              </div>
+              <div className="category-tile-title">{item.category}</div>
+              <div className="text-muted tabular" style={{ fontSize: '0.8rem', fontWeight: 600 }}>
+                {item.count} {item.count === 1 ? 'курс' : 'курса'}
+              </div>
             </Link>
           ))}
         </div>

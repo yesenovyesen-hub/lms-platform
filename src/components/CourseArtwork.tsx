@@ -120,6 +120,30 @@ export function CourseArtwork({ category, accentHue, courseId }: CourseArtworkPr
             <text x="206" y="109" textAnchor="middle" fill={accentHue} fillOpacity="0.8" stroke="none" fontFamily="monospace" fontSize="9.5">CI · build · verify</text>
           </g>
         )}
+
+        {category === 'AI & ML' && (
+          <g fill="none" stroke={accentHue} strokeLinecap="round" strokeLinejoin="round">
+            <path d="M56 36 L142 65 L56 94 M142 65 L230 34 M142 65 L230 96 M230 34 L318 65 L230 96" strokeWidth="1.6" strokeOpacity="0.55" />
+            <circle cx="56" cy="36" r="7" fill={accentHue} fillOpacity="0.7" />
+            <circle cx="56" cy="94" r="7" fill={accentHue} fillOpacity="0.5" />
+            <circle cx="142" cy="65" r="14" fill={accentHue} fillOpacity="0.22" strokeWidth="1.8" />
+            <circle cx="230" cy="34" r="9" fill={accentHue} fillOpacity="0.35" strokeWidth="1.6" />
+            <circle cx="230" cy="96" r="9" fill={accentHue} fillOpacity="0.35" strokeWidth="1.6" />
+            <rect x="292" y="48" width="84" height="34" rx="8" fill={accentHue} fillOpacity="0.2" strokeWidth="1.6" />
+            <text x="334" y="69" textAnchor="middle" fill={accentHue} stroke="none" fontFamily="monospace" fontSize="10" fontWeight="700">LLM · RAG</text>
+          </g>
+        )}
+
+        {category === 'Безопасность' && (
+          <g fill="none" stroke={accentHue} strokeLinecap="round" strokeLinejoin="round">
+            <path d="M84 22 L126 36 V66 C126 90 106 105 84 112 C62 105 42 90 42 66 V36 Z" fill={accentHue} fillOpacity="0.16" strokeWidth="1.8" />
+            <path d="M72 67 L81 76 L98 56" strokeWidth="2.4" />
+            <rect x="166" y="28" width="204" height="26" rx="6" fill={accentHue} fillOpacity="0.14" strokeOpacity="0.55" />
+            <rect x="166" y="64" width="142" height="26" rx="6" fill={accentHue} fillOpacity="0.22" strokeOpacity="0.7" />
+            <text x="268" y="45" textAnchor="middle" fill={accentHue} stroke="none" fontFamily="monospace" fontSize="9.5" fontWeight="700">OWASP · CSP · Argon2</text>
+            <text x="237" y="81" textAnchor="middle" fill={accentHue} stroke="none" fontFamily="monospace" fontSize="9.5" fontWeight="700">ZERO TRUST</text>
+          </g>
+        )}
       </svg>
     </div>
   );

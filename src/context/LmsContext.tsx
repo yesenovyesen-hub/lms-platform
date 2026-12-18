@@ -5,8 +5,14 @@ import type { Course, CourseReview, LessonBookmark, LmsState, QuizAttempt, Regis
 const STORAGE_KEY = 'potok-lms-state-v1';
 const THEME_KEY = 'potok-lms-theme';
 const PALETTE_KEY = 'potok-lms-palette';
+const RADIUS_KEY = 'potok-lms-radius';
+const FONT_SCALE_KEY = 'potok-lms-font-scale';
+const SURFACE_KEY = 'potok-lms-surface';
 
-export type PaletteId = 'terracotta' | 'cobalt' | 'emerald';
+export type PaletteId = 'terracotta' | 'cobalt' | 'emerald' | 'catppuccin' | 'rosepine' | 'nord';
+export type RadiusPreset = 'sharp' | 'default' | 'rounded';
+export type FontScale = 'compact' | 'default' | 'large';
+export type SurfaceStyle = 'ambient' | 'minimal';
 
 async function hashPassword(password: string, email: string): Promise<string> {
   const input = `potok-lms-v1:${email.trim().toLowerCase()}:${password}`;
@@ -79,10 +85,49 @@ function loadInitialTheme(): 'light' | 'dark' {
 function loadInitialPalette(): PaletteId {
   try {
     const saved = localStorage.getItem(PALETTE_KEY);
-    if (saved === 'terracotta' || saved === 'cobalt' || saved === 'emerald') return saved;
+    if (
+      saved === 'terracotta' ||
+      saved === 'cobalt' ||
+      saved === 'emerald' ||
+      saved === 'catppuccin' ||
+      saved === 'rosepine' ||
+      saved === 'nord'
+    ) {
+      return saved;
+    }
     return 'terracotta';
   } catch {
     return 'terracotta';
+  }
+}
+
+function loadInitialRadius(): RadiusPreset {
+  try {
+    const saved = localStorage.getItem(RADIUS_KEY);
+    if (saved === 'sharp' || saved === 'default' || saved === 'rounded') return saved;
+    return 'default';
+  } catch {
+    return 'default';
+  }
+}
+
+function loadInitialFontScale(): FontScale {
+  try {
+    const saved = localStorage.getItem(FONT_SCALE_KEY);
+    if (saved === 'compact' || saved === 'default' || saved === 'large') return saved;
+    return 'default';
+  } catch {
+    return 'default';
+  }
+}
+
+function loadInitialSurface(): SurfaceStyle {
+  try {
+    const saved = localStorage.getItem(SURFACE_KEY);
+    if (saved === 'ambient' || saved === 'minimal') return saved;
+    return 'ambient';
+  } catch {
+    return 'ambient';
   }
 }
 
@@ -107,9 +152,16 @@ interface LmsContextValue {
   state: LmsState;
   theme: 'light' | 'dark';
   palette: PaletteId;
+  radiusPreset: RadiusPreset;
+  fontScale: FontScale;
+  surfaceStyle: SurfaceStyle;
   toasts: ToastItem[];
   toggleTheme: () => void;
   setPalette: (palette: PaletteId) => void;
+  setRadiusPreset: (radius: RadiusPreset) => void;
+  setFontScale: (scale: FontScale) => void;
+  setSurfaceStyle: (surface: SurfaceStyle) => void;
+  resetAppearance: () => void;
   dismissToast: (id: string) => void;
   pushToast: (toast: Omit<ToastItem, 'id'>) => void;
   isLessonCompleted: (lessonId: string) => boolean;
@@ -154,6 +206,9 @@ export function LmsProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<LmsState>(loadInitialState);
   const [theme, setTheme] = useState<'light' | 'dark'>(loadInitialTheme);
   const [palette, setPaletteState] = useState<PaletteId>(loadInitialPalette);
+  const [radiusPreset, setRadiusPresetState] = useState<RadiusPreset>(loadInitialRadius);
+  const [fontScale, setFontScaleState] = useState<FontScale>(loadInitialFontScale);
+  const [surfaceStyle, setSurfaceStyleState] = useState<SurfaceStyle>(loadInitialSurface);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
   useEffect(() => {
@@ -182,6 +237,36 @@ export function LmsProvider({ children }: { children: React.ReactNode }) {
     }
   }, [palette]);
 
+  useEffect(() => {
+    if (radiusPreset === 'default') document.documentElement.removeAttribute('data-radius');
+    else document.documentElement.setAttribute('data-radius', radiusPreset);
+    try {
+      localStorage.setItem(RADIUS_KEY, radiusPreset);
+    } catch {
+      // ignore storage errors
+    }
+  }, [radiusPreset]);
+
+  useEffect(() => {
+    if (fontScale === 'default') document.documentElement.removeAttribute('data-font-scale');
+    else document.documentElement.setAttribute('data-font-scale', fontScale);
+    try {
+      localStorage.setItem(FONT_SCALE_KEY, fontScale);
+    } catch {
+      // ignore storage errors
+    }
+  }, [fontScale]);
+
+  useEffect(() => {
+    if (surfaceStyle === 'ambient') document.documentElement.removeAttribute('data-surface');
+    else document.documentElement.setAttribute('data-surface', surfaceStyle);
+    try {
+      localStorage.setItem(SURFACE_KEY, surfaceStyle);
+    } catch {
+      // ignore storage errors
+    }
+  }, [surfaceStyle]);
+
   const dismissToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((item) => item.id !== id));
   }, []);
@@ -203,6 +288,26 @@ export function LmsProvider({ children }: { children: React.ReactNode }) {
 
   const setPalette = useCallback((next: PaletteId) => {
     setPaletteState(next);
+  }, []);
+
+  const setRadiusPreset = useCallback((next: RadiusPreset) => {
+    setRadiusPresetState(next);
+  }, []);
+
+  const setFontScale = useCallback((next: FontScale) => {
+    setFontScaleState(next);
+  }, []);
+
+  const setSurfaceStyle = useCallback((next: SurfaceStyle) => {
+    setSurfaceStyleState(next);
+  }, []);
+
+  const resetAppearance = useCallback(() => {
+    setTheme('dark');
+    setPaletteState('terracotta');
+    setRadiusPresetState('default');
+    setFontScaleState('default');
+    setSurfaceStyleState('ambient');
   }, []);
 
   const isLessonCompleted = useCallback(
@@ -619,9 +724,16 @@ export function LmsProvider({ children }: { children: React.ReactNode }) {
       state,
       theme,
       palette,
+      radiusPreset,
+      fontScale,
+      surfaceStyle,
       toasts,
       toggleTheme,
       setPalette,
+      setRadiusPreset,
+      setFontScale,
+      setSurfaceStyle,
+      resetAppearance,
       dismissToast,
       pushToast,
       isLessonCompleted,
@@ -649,9 +761,16 @@ export function LmsProvider({ children }: { children: React.ReactNode }) {
       state,
       theme,
       palette,
+      radiusPreset,
+      fontScale,
+      surfaceStyle,
       toasts,
       toggleTheme,
       setPalette,
+      setRadiusPreset,
+      setFontScale,
+      setSurfaceStyle,
+      resetAppearance,
       dismissToast,
       pushToast,
       isLessonCompleted,

@@ -313,21 +313,38 @@ export function AuthPage() {
               )}
             </div>
 
-            <label style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', fontSize: '0.86rem', fontWeight: 700 }}>
-              Подтверждение пароля
-              <input
-                id="auth-reg-confirm"
-                name="confirmPassword"
-                type={showRegPass ? 'text' : 'password'}
-                className="field-input"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder="Повторите пароль"
-                autoComplete="new-password"
-                minLength={6}
-                required
-              />
-            </label>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', fontSize: '0.86rem', fontWeight: 700 }}>
+              <label htmlFor="auth-reg-confirm">Подтверждение пароля</label>
+              <div className="password-field-wrap">
+                <input
+                  id="auth-reg-confirm"
+                  name="confirmPassword"
+                  type={showRegPass ? 'text' : 'password'}
+                  className="field-input"
+                  style={{ paddingRight: '2.75rem' }}
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="Повторите пароль"
+                  autoComplete="new-password"
+                  aria-invalid={confirmPassword.length > 0 && password !== confirmPassword}
+                  minLength={6}
+                  required
+                />
+                <button
+                  type="button"
+                  className="password-toggle-btn"
+                  onClick={() => setShowRegPass((v) => !v)}
+                  aria-label={showRegPass ? 'Скрыть подтверждение пароля' : 'Показать подтверждение пароля'}
+                >
+                  {showRegPass ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
+              {confirmPassword.length > 0 && password !== confirmPassword && (
+                <span style={{ fontSize: '0.76rem', fontWeight: 600, color: 'var(--status-danger)' }}>
+                  Пароли пока не совпадают
+                </span>
+              )}
+            </div>
 
             <label
               style={{

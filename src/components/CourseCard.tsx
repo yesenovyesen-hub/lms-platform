@@ -18,6 +18,7 @@ export function CourseCard({ course }: CourseCardProps) {
     <article className="card card-hover course-card">
       <div style={{ position: 'relative' }}>
         <CourseArtwork category={course.category} accentHue={course.accentHue} courseId={course.id} />
+        <span className="course-artwork-badge">{course.category}</span>
         <button
           type="button"
           className={`favorite-btn ${favorite ? 'active' : ''}`}
@@ -31,16 +32,17 @@ export function CourseCard({ course }: CourseCardProps) {
       </div>
       <div className="course-card-banner">
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', flexWrap: 'wrap' }}>
-          <span className="badge badge-accent">{course.category}</span>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-            <span className="badge badge-neutral">{course.level}</span>
-            {progress.isCompleted && (
-              <span className="badge badge-success">
-                <CheckCircle2 size={13} />
-                Пройден
-              </span>
-            )}
-          </div>
+          <span className="badge badge-neutral">{course.level}</span>
+          {progress.isCompleted ? (
+            <span className="badge badge-success">
+              <CheckCircle2 size={13} />
+              Пройден
+            </span>
+          ) : (
+            <span className="text-muted tabular" style={{ fontSize: '0.78rem', fontWeight: 700 }}>
+              {course.durationHours} ч · {course.lessons.length} урока
+            </span>
+          )}
         </div>
         <h3 className="card-title">
           <Link to={`/course/${course.id}`}>{course.title}</Link>
@@ -87,7 +89,7 @@ export function CourseCard({ course }: CourseCardProps) {
             </Link>
             <Link
               to={`/course/${course.id}/lesson/${progress.nextLessonId}`}
-              className="btn btn-primary btn-sm"
+              className="btn btn-primary btn-sm btn-arrow-slide"
               style={{ flex: 1 }}
             >
               {progress.percent > 0 && !progress.isCompleted ? 'Продолжить' : progress.isCompleted ? 'Повторить' : 'Начать'}

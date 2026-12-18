@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { ArrowRight, Bot, Send, Sparkles, Trash2, X } from 'lucide-react';
+import { ArrowRight, Bot, Check, Copy, Send, Sparkles, Trash2, X } from 'lucide-react';
 import { useLms } from '../context/LmsContext';
 import {
   generateAiMentorReply,
@@ -45,16 +45,43 @@ function formatModelLabel(info: ActiveModelInfo): string {
   return 'AI · RU / EN';
 }
 
+function AiCodeBlock({ code }: { code: string }) {
+  const [copied, setCopied] = useState(false);
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
+
+  return (
+    <div className="ai-code-wrap">
+      <button
+        type="button"
+        className="ai-code-copy-btn"
+        onClick={() => void handleCopy()}
+        aria-label={copied ? 'Код скопирован' : 'Скопировать код'}
+      >
+        {copied ? <Check size={12} /> : <Copy size={12} />}
+        <span>{copied ? 'Скопировано' : 'Копировать'}</span>
+      </button>
+      <pre className="ai-code-snippet">
+        <CodeHighlight code={code} />
+      </pre>
+    </div>
+  );
+}
+
 function renderMessageContent(text: string): React.ReactNode {
   const segments = text.split(/(```[\s\S]*?```)/g);
   return segments.map((seg, idx) => {
     if (seg.startsWith('```') && seg.endsWith('```')) {
       const clean = seg.replace(/^```[a-zA-Z0-9_-]*\n?/, '').replace(/\n?```$/, '');
-      return (
-        <pre key={idx} className="ai-code-snippet">
-          <CodeHighlight code={clean} />
-        </pre>
-      );
+      return <AiCodeBlock key={idx} code={clean} />;
     }
     if (!seg) return null;
     return (
@@ -89,8 +116,10 @@ export function AiMentorWidget() {
   ]);
 
   const listRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const timerRef = useRef<number | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
 
   const routeCtx = useMemo(() => resolveRouteContext(pathname), [pathname]);
 
@@ -118,7 +147,54 @@ export function AiMentorWidget() {
     }
   };
 
-  useEffect(() => () => clearTimer(), []);
+  useEffect(() => () => {
+    clearTimer();
+    abortRef.current?.abort();
+  }, []);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen]);
+
+  // Prevent mouse-wheel scroll chaining from AI panel to background page
+  useEffect(() => {
+    if (!isOpen) return;
+    const panel = panelRef.current;
+    if (!panel) return;
+
+    const onWheel = (e: WheelEvent) => {
+      const list = listRef.current;
+      const target = e.target as Node | null;
+      const insideList = Boolean(list && target && list.contains(target));
+
+      if (!insideList || !list) {
+        e.preventDefault();
+        return;
+      }
+
+      const canScroll = list.scrollHeight > list.clientHeight + 1;
+      if (!canScroll) {
+        e.preventDefault();
+        return;
+      }
+
+      const atTop = list.scrollTop <= 0 && e.deltaY < 0;
+      const atBottom = list.scrollTop + list.clientHeight >= list.scrollHeight - 1 && e.deltaY > 0;
+      if (atTop || atBottom) {
+        e.preventDefault();
+      }
+    };
+
+    panel.addEventListener('wheel', onWheel, { passive: false });
+    return () => panel.removeEventListener('wheel', onWheel);
+  }, [isOpen]);
 
   useEffect(() => {
     if (listRef.current) {
@@ -175,6 +251,7 @@ export function AiMentorWidget() {
   const callLiveAi = async (
     trimmed: string,
     recentHistory: { role: 'user' | 'assistant'; text: string }[],
+    signal: AbortSignal,
   ): Promise<{ text: string; provider: string; model: string } | null> => {
     const payload = JSON.stringify({
       message: trimmed,
@@ -192,11 +269,13 @@ export function AiMentorWidget() {
 
     const endpoints = [getRailwayAiUrl(), CLOUDFLARE_AI_URL];
     for (const url of endpoints) {
+      if (signal.aborted) return null;
       try {
         const res = await fetch(url, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: payload,
+          signal,
         });
         if (res.ok) {
           const data = (await res.json()) as {
@@ -213,7 +292,7 @@ export function AiMentorWidget() {
           }
         }
       } catch {
-        // try next endpoint
+        // try next endpoint or exit if aborted
       }
     }
     return null;
@@ -222,6 +301,10 @@ export function AiMentorWidget() {
   const sendQuestion = async (rawText: string) => {
     const trimmed = rawText.trim();
     if (!trimmed || isTyping) return;
+
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
 
     const userMsg: ChatMessage = {
       id: `u-${Date.now()}`,
@@ -239,7 +322,9 @@ export function AiMentorWidget() {
       .slice(-10)
       .map((m) => ({ role: m.role, text: m.text }));
 
-    const live = await callLiveAi(trimmed, recentHistory);
+    const live = await callLiveAi(trimmed, recentHistory, controller.signal);
+    if (controller.signal.aborted) return;
+
     if (live) {
       setModelInfo({ provider: live.provider, model: live.model });
       streamReplyToMessage(botId, { text: live.text });
@@ -270,6 +355,7 @@ export function AiMentorWidget() {
   };
 
   const handleResetChat = () => {
+    abortRef.current?.abort();
     clearTimer();
     setIsTyping(false);
     setMessages([
@@ -284,7 +370,7 @@ export function AiMentorWidget() {
   return (
     <div className="ai-widget-root no-print">
       {isOpen && (
-        <section className="ai-panel" aria-label="ИИ-наставник Поток AI">
+        <section ref={panelRef} className="ai-panel" aria-label="ИИ-наставник Поток AI">
           <header className="ai-panel-header">
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', minWidth: 0 }}>
               <span className="ai-avatar">
@@ -340,11 +426,7 @@ export function AiMentorWidget() {
               <div key={msg.id} className={`ai-bubble ${msg.role}`}>
                 {msg.text ? renderMessageContent(msg.text) : <span className="text-muted">Думает...</span>}
 
-                {msg.code && (
-                  <pre className="ai-code-snippet">
-                    <CodeHighlight code={msg.code} />
-                  </pre>
-                )}
+                {msg.code && <AiCodeBlock code={msg.code} />}
 
                 {msg.actions && msg.actions.length > 0 && (
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', marginTop: '0.6rem' }}>

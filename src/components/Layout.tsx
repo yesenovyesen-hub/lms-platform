@@ -16,45 +16,16 @@ import {
   UserCheck,
   X,
 } from 'lucide-react';
-import { useLms, type PaletteId } from '../context/LmsContext';
+import { useLms } from '../context/LmsContext';
 import { AiMentorWidget } from './AiMentorWidget';
 import { AnimatedNumber } from './AnimatedNumber';
+import { AppearancePopover } from './AppearancePopover';
 import { CommandPalette } from './CommandPalette';
 import { ProgressRing } from './ProgressRing';
 import { ReadingProgressBar } from './ReadingProgressBar';
 
-const PALETTE_OPTIONS: Array<{
-  id: PaletteId;
-  label: string;
-  description: string;
-  swatch: string;
-  ring: string;
-}> = [
-  {
-    id: 'terracotta',
-    label: 'Терракота',
-    description: 'Палитра «Терракота» — обсидиан, медь и золото',
-    swatch: 'linear-gradient(135deg, #e05a33 52%, #e6b44c 100%)',
-    ring: '#e05a33',
-  },
-  {
-    id: 'cobalt',
-    label: 'Кобальт',
-    description: 'Палитра «Кобальт» — швейцарская полночь, ультрамарин и лайм',
-    swatch: 'linear-gradient(135deg, #3c78ff 52%, #a8e030 100%)',
-    ring: '#3c78ff',
-  },
-  {
-    id: 'emerald',
-    label: 'Изумруд',
-    description: 'Палитра «Изумруд» — лесной сланец, изумруд и янтарь',
-    swatch: 'linear-gradient(135deg, #1db896 52%, #eba534 100%)',
-    ring: '#1db896',
-  },
-];
-
 export function Layout({ children }: { children: React.ReactNode }) {
-  const { theme, palette, toggleTheme, setPalette, overallProgress, toasts, dismissToast, currentUser } = useLms();
+  const { theme, toggleTheme, overallProgress, toasts, dismissToast, currentUser } = useLms();
   const { pathname } = useLocation();
   const [paletteOpen, setPaletteOpen] = useState(false);
 
@@ -71,6 +42,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="app-shell">
+      <a href="#main-content" className="skip-link">
+        Перейти к содержимому
+      </a>
       <header className="site-header">
         <ReadingProgressBar />
         <div className="container header-inner">
@@ -131,29 +105,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
               </span>
             </Link>
 
-            <div className="palette-switcher" role="group" aria-label="Выбор цветовой палитры">
-              {PALETTE_OPTIONS.map((item) => {
-                const active = palette === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    className={`palette-swatch ${active ? 'active' : ''}`}
-                    onClick={() => setPalette(item.id)}
-                    aria-pressed={active}
-                    aria-label={item.description}
-                    title={`Палитра: ${item.label}`}
-                    style={{ '--swatch-ring': item.ring } as React.CSSProperties}
-                  >
-                    <span
-                      className="palette-swatch-dot"
-                      style={{ background: item.swatch }}
-                      aria-hidden="true"
-                    />
-                  </button>
-                );
-              })}
-            </div>
+            <AppearancePopover />
 
             <button
               type="button"
@@ -168,30 +120,30 @@ export function Layout({ children }: { children: React.ReactNode }) {
         </div>
       </header>
 
-      <main className="main-content">
+      <main id="main-content" className="main-content">
         <div key={pathname} className="container page-enter">
           {children}
         </div>
       </main>
 
       <footer className="site-footer">
-        <div
-          className="container"
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '0.75rem',
-          }}
-        >
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
-            <BookMarked size={16} style={{ color: 'var(--accent-primary)' }} />
-            <strong>Поток LMS</strong> · Платформа онлайн-курсов (Билет 1)
+        <div className="container footer-grid">
+          <div className="footer-brand-col">
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-primary)' }}>
+              <BookMarked size={17} style={{ color: 'var(--accent-primary)' }} />
+              <strong>Поток LMS</strong>
+            </div>
+            <span className="text-muted" style={{ fontSize: '0.82rem' }}>
+              Интерактивная платформа IT-курсов: видео-слайды, тесты с авторазблокировкой и дипломы.
+            </span>
           </div>
-          <div>
-            Прохождение теста автоматически открывает следующий урок и обновляет прогресс в профиле.
-          </div>
+
+          <nav className="footer-links" aria-label="Ссылки подвала">
+            <Link to="/">Главная</Link>
+            <Link to="/catalog">Каталог</Link>
+            <Link to="/profile">Кабинет</Link>
+            <Link to="/auth">Аккаунт</Link>
+          </nav>
         </div>
       </footer>
 

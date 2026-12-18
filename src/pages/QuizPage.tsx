@@ -40,11 +40,13 @@ export function QuizPage() {
 
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [validationMsg, setValidationMsg] = useState('');
+  const [unansweredIds, setUnansweredIds] = useState<string[]>([]);
   const [result, setResult] = useState<ReturnType<typeof submitQuiz> | null>(null);
 
   useEffect(() => {
     setAnswers({});
     setValidationMsg('');
+    setUnansweredIds([]);
     setResult(null);
   }, [courseId, lessonId]);
 
@@ -104,17 +106,25 @@ export function QuizPage() {
   const handleSelect = (questionId: string, optionIndex: number) => {
     if (result) return;
     setValidationMsg('');
+    setUnansweredIds((prev) => prev.filter((id) => id !== questionId));
     setAnswers((prev) => ({ ...prev, [questionId]: optionIndex }));
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (answeredCount < totalQuestions) {
+      const missing = lesson.quiz.filter((q) => answers[q.id] === undefined).map((q) => q.id);
+      setUnansweredIds(missing);
       setValidationMsg(
         `Ответьте на все вопросы перед проверкой (отвечено ${answeredCount} из ${totalQuestions}).`,
       );
+      if (missing[0]) {
+        const el = document.getElementById(`quiz-q-${missing[0]}`);
+        el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
       return;
     }
+    setUnansweredIds([]);
     const res = submitQuiz(course, lesson.id, answers);
     setResult(res);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -123,6 +133,7 @@ export function QuizPage() {
   const handleRetry = () => {
     setAnswers({});
     setValidationMsg('');
+    setUnansweredIds([]);
     setResult(null);
   };
 
@@ -337,10 +348,13 @@ export function QuizPage() {
           const isReviewed = Boolean(result);
           const isQuestionCorrect = chosen === q.correctIndex;
 
+          const isUnanswered = unansweredIds.includes(q.id);
+
           return (
             <fieldset
               key={q.id}
-              className="card"
+              id={`quiz-q-${q.id}`}
+              className={`card ${isUnanswered ? 'quiz-question-unanswered' : ''}`}
               style={{
                 padding: 'clamp(1.15rem, 2.5vw, 1.5rem)',
                 margin: 0,
