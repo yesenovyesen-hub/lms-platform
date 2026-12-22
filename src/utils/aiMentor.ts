@@ -29,9 +29,12 @@ export const BEG_ANSWER_REGEX =
   /(реши|решен|напиши.*код|напиши.*компонент|напиши.*функц|реализуй.*компонент|реализуй.*функц|реализуй.*задач|сделай.*задач|готовый.*код|готовое.*решени|готовый.*ответ|точный.*ответ|правильный.*ответ|какой.*вариант|какая.*буква|сделай.*за.*меня|просто.*скажи|просто.*дай|дай.*реш|скажи.*ответ|дай.*ответ|пожалуйста.*реши|быстро.*ответ|не.*умничай|хватит.*подсказок|solve.*for.*me|give.*me.*the.*answer|exact.*answer|just.*tell.*me|write.*full.*code|write.*component|write.*function|implement.*component|which.*option)/i;
 
 const TASK_OR_CODE_PROMPT_REGEX =
-  /(реализуй|создай.*компонент|напиши.*компонент|напиши.*функц|задач|компонент|AsyncState|CourseBadge|discriminated|union|implement|write.*function|write.*component|solve)/i;
+  /(реализуй|создай.*компонент|напиши.*компонент|напиши.*функц|задач|компонент|AsyncState|CourseBadge|discriminated|union|implement|write.*function|write.*component|solve|type\s+\w+\s*<)/i;
 
 function hasSolutionCodeLeak(text: string): boolean {
+  if (/вот,?\s*задача\s*решена|вот\s*готовое\s*решение|теперь,?\s*давайте\s*реализуем\s*компонент/i.test(text)) {
+    return true;
+  }
   const blocks = text.match(/```[\s\S]*?```/g) || [];
   for (const b of blocks) {
     const body = b.replace(/^```[^\n]*\n?/, '').replace(/\n?```$/, '').trim();
@@ -41,8 +44,9 @@ function hasSolutionCodeLeak(text: string): boolean {
       return true;
     }
   }
-  if (/\bfunction\s+[A-Z]\w*\s*\([\s\S]{10,}\breturn\s*</i.test(text)) return true;
+  if (/\bfunction\s+[A-Z]\w*\s*\([\s\S]{10,}\breturn\b/i.test(text)) return true;
   if (/\bconst\s+[A-Z]\w*\s*=\s*\([^)]*\)\s*=>[\s\S]{15,}\breturn\b/i.test(text)) return true;
+  if (/return\s*<\s*span[^>]*>/i.test(text)) return true;
   return false;
 }
 

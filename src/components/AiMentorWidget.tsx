@@ -38,7 +38,7 @@ interface ActiveModelInfo {
 }
 
 const RAILWAY_API_BASE = 'https://potok-lms-production.up.railway.app';
-const CLOUDFLARE_AI_URL = 'https://potok-lms-ai.sakura-mom-app.workers.dev/api/ai';
+const CLOUDFLARE_AI_URL = 'https://potok-lms.potok-lms-slides.workers.dev/api/ai';
 const PANEL_SIZE_STORAGE_KEY = 'potok-ai-panel-size-v1';
 const DEFAULT_PANEL_SIZE = { width: 420, height: 560 };
 
@@ -72,14 +72,19 @@ function loadSavedPanelSize(): PanelSize {
   return DEFAULT_PANEL_SIZE;
 }
 
-function getRailwayAiUrl(): string {
-  if (typeof window === 'undefined') return `${RAILWAY_API_BASE}/api/ai`;
-  const host = window.location.hostname;
-  if (host === 'potok-lms-production.up.railway.app') return '/api/ai';
-  if ((host === '127.0.0.1' || host === 'localhost') && window.location.port === '3000') {
-    return '/api/ai';
+function getPrimaryAiEndpoints(): string[] {
+  if (typeof window === 'undefined') {
+    return [CLOUDFLARE_AI_URL, `${RAILWAY_API_BASE}/api/ai`];
   }
-  return `${RAILWAY_API_BASE}/api/ai`;
+  const host = window.location.hostname;
+  if (
+    host === 'potok-lms.potok-lms-slides.workers.dev' ||
+    host === 'potok-lms-production.up.railway.app' ||
+    ((host === '127.0.0.1' || host === 'localhost') && window.location.port === '3000')
+  ) {
+    return ['/api/ai', CLOUDFLARE_AI_URL];
+  }
+  return [CLOUDFLARE_AI_URL, `${RAILWAY_API_BASE}/api/ai`];
 }
 
 function formatModelLabel(info: ActiveModelInfo): string {
@@ -413,36 +418,20 @@ export function AiMentorWidget() {
       mentorPolicy: 'HINTS_ONLY_ROAST_ON_REPEAT_BEGGING',
     };
 
-    const railwayPayload = JSON.stringify({
+    const payload = JSON.stringify({
       message: trimmed,
       history: recentHistory,
       context: baseContext,
     });
 
-    const cfRule =
-      begCount >= 3
-        ? `[СТРОГИЙ СЕНЬОР · ${begCount}-я попытка выпросить ответ: НЕ решай задачу! Жёстко, остроумно и ПО ФАКТАМ разнеси без мата за выпрашивание вместо учёбы (Ctrl+C/Ctrl+V на собеседовании стоит ноль) и потребуй показать свои мысли.]`
-        : begCount === 2
-          ? `[СТРОГИЙ НАСТАВНИК · 2-я попытка выпросить ответ: НЕ давай код/ответ! Подколи по фактам (на собеседовании ИИ за тебя не ответит) и дай 1 короткую подсказку.]`
-          : `[РЕЖИМ НАСТАВНИКА: давай ТОЛЬКО подсказки и наводящий вопрос. НЕ решай задачу, НЕ пиши готовый код и НЕ называй ответ теста.]`;
-
-    const cfFallbackPayload = JSON.stringify({
-      message: `${cfRule}\n\n${trimmed}`,
-      history: recentHistory,
-      context: baseContext,
-    });
-
-    const attempts = [
-      { url: getRailwayAiUrl(), body: railwayPayload },
-      { url: CLOUDFLARE_AI_URL, body: cfFallbackPayload },
-    ];
-    for (const attempt of attempts) {
+    const endpoints = Array.from(new Set(getPrimaryAiEndpoints()));
+    for (const url of endpoints) {
       if (signal.aborted) return null;
       try {
-        const res = await fetch(attempt.url, {
+        const res = await fetch(url, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: attempt.body,
+          body: payload,
           signal,
         });
         if (res.ok) {

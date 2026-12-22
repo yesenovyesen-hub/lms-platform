@@ -13,9 +13,12 @@ const BEG_PATTERN =
   /(реши|решен|напиши.*код|напиши.*компонент|напиши.*функц|реализуй.*компонент|реализуй.*функц|реализуй.*задач|сделай.*задач|готовый.*код|готовое.*решени|готовый.*ответ|точный.*ответ|правильный.*ответ|какой.*вариант|какая.*буква|сделай.*за.*меня|просто.*скажи|просто.*дай|дай.*реш|скажи.*ответ|дай.*ответ|пожалуйста.*реши|быстро.*ответ|не.*умничай|хватит.*подсказок|solve.*for.*me|give.*me.*the.*answer|exact.*answer|just.*tell.*me|write.*full.*code|write.*component|write.*function|implement.*component|which.*option)/i;
 
 const TASK_OR_CODE_PROMPT_PATTERN =
-  /(реализуй|создай.*компонент|напиши.*компонент|напиши.*функц|задач|компонент|AsyncState|CourseBadge|discriminated|union|implement|write.*function|write.*component|solve)/i;
+  /(реализуй|создай.*компонент|напиши.*компонент|напиши.*функц|задач|компонент|AsyncState|CourseBadge|discriminated|union|implement|write.*function|write.*component|solve|type\s+\w+\s*<)/i;
 
 function hasSolutionCodeLeak(text) {
+  if (/вот,?\s*задача\s*решена|вот\s*готовое\s*решение|теперь,?\s*давайте\s*реализуем\s*компонент/i.test(text)) {
+    return true;
+  }
   const blocks = [...text.matchAll(/```[\s\S]*?```/g)];
   for (const b of blocks) {
     const body = b[0].replace(/^```[^\n]*\n?/, '').replace(/\n?```$/, '').trim();
@@ -25,8 +28,9 @@ function hasSolutionCodeLeak(text) {
       return true;
     }
   }
-  if (/\bfunction\s+[A-Z]\w*\s*\([\s\S]{10,}\breturn\s*</i.test(text)) return true;
+  if (/\bfunction\s+[A-Z]\w*\s*\([\s\S]{10,}\breturn\b/i.test(text)) return true;
   if (/\bconst\s+[A-Z]\w*\s*=\s*\([^)]*\)\s*=>[\s\S]{15,}\breturn\b/i.test(text)) return true;
+  if (/return\s*<\s*span[^>]*>/i.test(text)) return true;
   return false;
 }
 
@@ -61,12 +65,13 @@ function countBeggingAttempts(history, currentMessage) {
   return count;
 }
 const CLOUDFLARE_AI_FALLBACK_URL =
-  process.env.CLOUDFLARE_AI_URL?.trim() || 'https://potok-lms-ai.sakura-mom-app.workers.dev/api/ai';
+  process.env.CLOUDFLARE_AI_URL?.trim() || 'https://potok-lms.potok-lms-slides.workers.dev/api/ai';
 
 const ALLOWED_ORIGINS = new Set([
   'https://yesenovyesen-hub.github.io',
   'https://potok-lms.sakura-mom-app.workers.dev',
   'https://potok-lms-production.up.railway.app',
+  'https://potok-lms.potok-lms-slides.workers.dev',
 ]);
 
 const MIME_TYPES = {
@@ -444,20 +449,13 @@ async function handleAiRequest(req, res) {
     }
   }
 
-  // Automatic real-LLM fallback via Cloudflare Workers AI (Llama 3.3 70B)
+  // Automatic real-LLM fallback via Cloudflare Workers AI (v4 Socratic + Roast Worker)
   try {
-    const cfRule =
-      begCount >= 3
-        ? `[СТРОГИЙ СЕНЬОР-НАСТАВНИК · УРОВЕНЬ 3 (${begCount}-я попытка выпросить ответ!): НЕ РЕШАЙ задачу и НЕ ДАВАЙ код/ответ! Жёстко, остроумно и ПО ФАКТАМ разнеси студента без мата: скажи, что пока он ${begCount} раз клянчил готовый ответ у ИИ, уже давно решил бы сам, а навык «Ctrl+C / Ctrl+V» на собеседовании и в продакшене стоит ноль. Потребуй сначала показать хоть одну строчку своих мыслей, без спойлеров!]`
-        : begCount === 2
-          ? `[СТРОГИЙ НАСТАВНИК · УРОВЕНЬ 2 (2-я попытка выпросить ответ): НЕ ДАВАЙ готовый ответ/код! Саркастично и по фактам подколи студента (на собеседовании тоже будешь просить ИИ нажать за тебя?), дай 1 короткую наводящую подсказку и заставь думать самому.]`
-          : `[СТРОГИЙ РЕЖИМ НАСТАВНИКА: отвечай ТОЛЬКО подсказками и наводящим вопросом. НЕ решай задачу, НЕ пиши готовый код-решение и НЕ называй правильный ответ теста.]`;
-    const guardedFallbackMessage = `${cfRule}\n\nВопрос студента: ${message}`;
     const cfRes = await fetch(CLOUDFLARE_AI_FALLBACK_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        message: guardedFallbackMessage,
+        message,
         history,
         context: { ...body?.context, begCount, mentorPolicy: 'HINTS_ONLY_ROAST_ON_REPEAT_BEGGING' },
       }),
