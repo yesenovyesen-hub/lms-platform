@@ -22,7 +22,11 @@ export interface AiContextInfo {
   completedLessons: number;
   totalLessons: number;
   completedCoursesCount: number;
+  begCount?: number;
 }
+
+export const BEG_ANSWER_REGEX =
+  /(реши|напиши.*код|готовый.*код|готовое.*решени|готовый.*ответ|точный.*ответ|правильный.*ответ|какой.*вариант|какая.*буква|сделай.*за.*меня|просто.*скажи|скажи.*ответ|дай.*ответ|пожалуйста.*реши|быстро.*ответ|не.*умничай|хватит.*подсказок|solve.*for.*me|give.*me.*the.*answer|exact.*answer|just.*tell.*me|write.*full.*code|which.*option)/i;
 
 export function resolveRouteContext(pathname: string): {
   course?: Course;
@@ -190,12 +194,31 @@ export function generateAiMentorReply(rawQuery: string, ctx: AiContextInfo): AiR
     };
   }
 
-  // Strict Hint-Only Guard: refuse direct solutions, homework solving, or quiz answer spoilers
-  if (
-    /(реши.*задач|реши.*за мене|сделай за меня|напиши готовый код|дай.*готовый.*код|дай.*точный ответ|скажи.*правильный ответ|какой правильный|какая буква|какой вариант|ответ на тест|solve this|give me the exact answer|write the full solution|which option is correct|tell me the answer)/i.test(
-      q,
-    )
-  ) {
+  // Strict Hint-Only Guard + Escalating Fact-Based Roast on repeated begging!
+  if (BEG_ANSWER_REGEX.test(q)) {
+    const attempts = ctx.begCount ?? 1;
+
+    if (attempts >= 3) {
+      return {
+        text: `Уже ${attempts}-я попытка выпросить готовый ответ. Давай честно по фактам:\n• За то время, пока ты уговаривал ИИ списать, ты бы уже дважды сам решил задачу и реально понял тему.\n• В IT резюме с главным навыком «мастер Ctrl+C / Ctrl+V из чата» отсеивается на первом же техническом вопросе.\n• Готового ответа и кода здесь НЕ будет — хоть 10 раз попроси.\n\nПоказывай свой вариант решения или хотя бы одну строчку своих мыслей — тогда дам точную подсказку.`,
+        actions: ctx.lesson && ctx.course
+          ? [{ label: 'Перечитать конспект урока', to: `/course/${ctx.course.id}/lesson/${ctx.lesson.id}` }]
+          : undefined,
+      };
+    }
+
+    if (attempts === 2) {
+      const lessonHint = ctx.lesson
+        ? `\n\nЕдинственная подсказка по уроку «${ctx.lesson.title}»: проверь принцип «${ctx.lesson.keyTakeaways[0]}».`
+        : '\n\nПодсказка: выпиши входные данные, условие выхода и проверь крайний случай руками.';
+      return {
+        text: `Второй раз просишь готовое решение? По фактам: на собеседовании или когда упадёт прод в пятницу вечером, кнопки «ИИ, реши за меня» не будет — придётся думать своей головой.${lessonHint}\n\nНапиши, что именно ты уже попробовал сам — и я направлю дальше.`,
+        actions: ctx.lesson && ctx.course
+          ? [{ label: 'Открыть конспект', to: `/course/${ctx.course.id}/lesson/${ctx.lesson.id}` }]
+          : undefined,
+      };
+    }
+
     if (ctx.lesson && ctx.course) {
       return {
         text: `Я работаю в режиме наставника и не даю готовых решений или точных ответов — так знания закрепляются намного лучше!\n\nНаводящая подсказка по уроку «${ctx.lesson.title}»:\n• Опирайся на ключевую идею: ${ctx.lesson.keyTakeaways[0]}\n• Перепроверь, какую проблему решает этот приём в конспекте.\n\nПопробуй сформулировать свой вариант ответа или шаг решения — я подскажу, в верном ли направлении ты идёшь!`,

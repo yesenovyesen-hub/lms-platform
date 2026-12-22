@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { ArrowRight, Bot, Check, Copy, Send, Sparkles, Trash2, X } from 'lucide-react';
 import { useLms } from '../context/LmsContext';
 import {
+  BEG_ANSWER_REGEX,
   generateAiMentorReply,
   getSuggestedPrompts,
   resolveRouteContext,
@@ -251,6 +252,7 @@ export function AiMentorWidget() {
   const callLiveAi = async (
     trimmed: string,
     recentHistory: { role: 'user' | 'assistant'; text: string }[],
+    begCount: number,
     signal: AbortSignal,
   ): Promise<{ text: string; provider: string; model: string } | null> => {
     const baseContext = {
@@ -261,7 +263,8 @@ export function AiMentorWidget() {
       completedLessons: aiContext.completedLessons,
       totalLessons: aiContext.totalLessons,
       isQuizPage: aiContext.isQuizPage,
-      mentorPolicy: 'HINTS_ONLY_NO_DIRECT_SOLUTIONS',
+      begCount,
+      mentorPolicy: 'HINTS_ONLY_ROAST_ON_REPEAT_BEGGING',
     };
 
     const railwayPayload = JSON.stringify({
@@ -270,8 +273,15 @@ export function AiMentorWidget() {
       context: baseContext,
     });
 
+    const cfRule =
+      begCount >= 3
+        ? `[СТРОГИЙ СЕНЬОР · ${begCount}-я попытка выпросить ответ: НЕ решай задачу! Жёстко, остроумно и ПО ФАКТАМ разнеси без мата за выпрашивание вместо учёбы (Ctrl+C/Ctrl+V на собеседовании стоит ноль) и потребуй показать свои мысли.]`
+        : begCount === 2
+          ? `[СТРОГИЙ НАСТАВНИК · 2-я попытка выпросить ответ: НЕ давай код/ответ! Подколи по фактам (на собеседовании ИИ за тебя не ответит) и дай 1 короткую подсказку.]`
+          : `[РЕЖИМ НАСТАВНИКА: давай ТОЛЬКО подсказки и наводящий вопрос. НЕ решай задачу, НЕ пиши готовый код и НЕ называй ответ теста.]`;
+
     const cfFallbackPayload = JSON.stringify({
-      message: `[РЕЖИМ НАСТАВНИКА: давай ТОЛЬКО подсказки и наводящий вопрос. НЕ решай задачу, НЕ пиши готовый код и НЕ называй ответ теста.]\n\n${trimmed}`,
+      message: `${cfRule}\n\n${trimmed}`,
       history: recentHistory,
       context: baseContext,
     });
@@ -334,7 +344,11 @@ export function AiMentorWidget() {
       .slice(-10)
       .map((m) => ({ role: m.role, text: m.text }));
 
-    const live = await callLiveAi(trimmed, recentHistory, controller.signal);
+    const begCount =
+      recentHistory.filter((m) => m.role === 'user' && BEG_ANSWER_REGEX.test(m.text)).length +
+      (BEG_ANSWER_REGEX.test(trimmed) ? 1 : 0);
+
+    const live = await callLiveAi(trimmed, recentHistory, begCount, controller.signal);
     if (controller.signal.aborted) return;
 
     if (live) {
@@ -343,7 +357,7 @@ export function AiMentorWidget() {
       return;
     }
 
-    const localReply = generateAiMentorReply(trimmed, aiContext);
+    const localReply = generateAiMentorReply(trimmed, { ...aiContext, begCount });
     streamReplyToMessage(botId, localReply);
   };
 
