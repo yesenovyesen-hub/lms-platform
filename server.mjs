@@ -10,7 +10,47 @@ const PORT = Number(process.env.PORT || 3000);
 const PROMPT_VERSION = 'potok-ai-v4-socratic-roast-by-facts';
 
 const BEG_PATTERN =
-  /(реши|напиши.*код|готовый.*код|готовое.*решени|готовый.*ответ|точный.*ответ|правильный.*ответ|какой.*вариант|какая.*буква|сделай.*за.*меня|просто.*скажи|скажи.*ответ|дай.*ответ|пожалуйста.*реши|быстро.*ответ|не.*умничай|хватит.*подсказок|solve.*for.*me|give.*me.*the.*answer|exact.*answer|just.*tell.*me|write.*full.*code|which.*option)/i;
+  /(реши|решен|напиши.*код|напиши.*компонент|напиши.*функц|реализуй.*компонент|реализуй.*функц|реализуй.*задач|сделай.*задач|готовый.*код|готовое.*решени|готовый.*ответ|точный.*ответ|правильный.*ответ|какой.*вариант|какая.*буква|сделай.*за.*меня|просто.*скажи|просто.*дай|дай.*реш|скажи.*ответ|дай.*ответ|пожалуйста.*реши|быстро.*ответ|не.*умничай|хватит.*подсказок|solve.*for.*me|give.*me.*the.*answer|exact.*answer|just.*tell.*me|write.*full.*code|write.*component|write.*function|implement.*component|which.*option)/i;
+
+const TASK_OR_CODE_PROMPT_PATTERN =
+  /(реализуй|создай.*компонент|напиши.*компонент|напиши.*функц|задач|компонент|AsyncState|CourseBadge|discriminated|union|implement|write.*function|write.*component|solve)/i;
+
+function hasSolutionCodeLeak(text) {
+  const blocks = [...text.matchAll(/```[\s\S]*?```/g)];
+  for (const b of blocks) {
+    const body = b[0].replace(/^```[^\n]*\n?/, '').replace(/\n?```$/, '').trim();
+    const lines = body.split('\n').filter((l) => l.trim().length > 0);
+    if (lines.length >= 4) return true;
+    if (/\b(function\s+\w+|return\s*<|export\s+(default\s+)?function|def\s+\w+\s*\()/i.test(body)) {
+      return true;
+    }
+  }
+  if (/\bfunction\s+[A-Z]\w*\s*\([\s\S]{10,}\breturn\s*</i.test(text)) return true;
+  if (/\bconst\s+[A-Z]\w*\s*=\s*\([^)]*\)\s*=>[\s\S]{15,}\breturn\b/i.test(text)) return true;
+  return false;
+}
+
+function enforceHintOnlyGuard(replyText, userMessage, begCount) {
+  const shouldGuard = begCount >= 1 || TASK_OR_CODE_PROMPT_PATTERN.test(userMessage);
+  if (!shouldGuard || !hasSolutionCodeLeak(replyText)) {
+    return replyText;
+  }
+
+  if (begCount >= 3) {
+    return `Уже ${begCount}-я попытка выпросить готовый код. Давай по фактам: за то время, пока ты уговаривал ИИ написать решение за тебя, ты бы уже сам разобрал условие и написал 5 строк.\n\nНавык «скопировал из чата и вставил» на собеседовании и на реальном проде стоит ровно ноль — там нужно понимать, что и почему ты пишешь.\n\nГотового кода здесь не будет. Напиши хотя бы 1–2 строки своей попытки или объясни словами, какое условие проверишь первым — и тогда я дам точную подсказку.`;
+  }
+
+  if (begCount === 2) {
+    return 'Второй раз просишь готовое решение? По фактам: на собеседовании и при падении прода кнопки «ИИ, напиши за меня» нет — думать всё равно придётся самому.\n\nПодсказка без спойлеров: выдели, по какому общему полю-дискриминатору различаются состояния входных данных, и обработай каждую ветку отдельно.\n\nПокажи свой черновик кода или логику проверки — и я подскажу, где можно улучшить.';
+  }
+
+  const isUnionTask = /AsyncState|union|status|CourseBadge/i.test(userMessage);
+  if (isUnionTask) {
+    return 'Я работаю в режиме наставника и не пишу готовый код решения — так тема реально закрепится.\n\nНаводящие подсказки:\n1. Посмотри на общее поле-дискриминатор у всех веток типа (`status`) — именно по нему TypeScript автоматически сузит тип (type narrowing).\n2. Продумай 3 отдельные ветки через `switch (state.status)` или цепочку `if`: в каждой из них TS сам подскажет доступные поля (`message` или `data`).\n\nКакую конструкцию выберешь — `switch` или `if/else` — и какое поле проверишь первым? Напиши свой набросок, а я проверю логику!';
+  }
+
+  return 'Я работаю в режиме наставника: готовый код и точный ответ я не выдаю, чтобы ты реально разобрался сам.\n\nНаводящая подсказка:\n1. Выпиши, какие входные данные (пропсы/аргументы) приходят в задачу и какие возможные состояния у них есть.\n2. Для каждого состояния отдельно определи, какую проверку сделать и какой результат вернуть.\n\nНапиши свой первый набросок (хотя бы 2–3 строки или словами) — и я подскажу, что поправить!';
+}
 
 function countBeggingAttempts(history, currentMessage) {
   let count = 0;
@@ -389,8 +429,10 @@ async function handleAiRequest(req, res) {
         `[ai_reply_ok] provider=${active.provider} model=${active.model} latency_ms=${Date.now() - startedAt} prompt=${PROMPT_VERSION}`,
       );
 
+      const safeText = enforceHintOnlyGuard(text, message, begCount);
+
       return sendJson(req, res, 200, {
-        text,
+        text: safeText,
         provider: active.provider,
         model: active.model,
       });
@@ -427,8 +469,9 @@ async function handleAiRequest(req, res) {
         console.log(
           `[ai_reply_fallback_ok] provider=${cfData.provider || 'cloudflare-ai'} model=${cfData.model || 'Llama 3.3 70B'} latency_ms=${Date.now() - startedAt}`,
         );
+        const safeFallbackText = enforceHintOnlyGuard(String(cfData.text).trim(), message, begCount);
         return sendJson(req, res, 200, {
-          text: String(cfData.text).trim(),
+          text: safeFallbackText,
           provider: cfData.provider || 'cloudflare-ai',
           model: cfData.model || 'Llama 3.3 70B',
         });

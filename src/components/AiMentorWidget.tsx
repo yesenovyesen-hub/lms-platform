@@ -15,6 +15,7 @@ import {
 import { useLms } from '../context/LmsContext';
 import {
   BEG_ANSWER_REGEX,
+  enforceHintOnlyReply,
   generateAiMentorReply,
   getSuggestedPrompts,
   resolveRouteContext,
@@ -498,7 +499,8 @@ export function AiMentorWidget() {
 
     if (live) {
       setModelInfo({ provider: live.provider, model: live.model });
-      streamReplyToMessage(botId, { text: live.text });
+      const safeText = enforceHintOnlyReply(live.text, trimmed, begCount);
+      streamReplyToMessage(botId, { text: safeText });
       return;
     }
 
