@@ -111,7 +111,7 @@ export function AiMentorWidget() {
     {
       id: 'welcome',
       role: 'assistant',
-      text: 'Привет! Я «Поток AI» — твой ИИ-наставник. Пиши свободно на русском или на English: помогу разобраться в коде, объясню любую тему, подскажу перед тестом или просто пообщаемся про IT!',
+      text: 'Привет! Я «Поток AI» — твой наставник в режиме подсказок. Я не решаю задачи и не выдаю готовые ответы, а помогаю дойти до решения самому через наводящие подсказки и разбор логики (RU / EN).',
     },
   ]);
 
@@ -253,28 +253,40 @@ export function AiMentorWidget() {
     recentHistory: { role: 'user' | 'assistant'; text: string }[],
     signal: AbortSignal,
   ): Promise<{ text: string; provider: string; model: string } | null> => {
-    const payload = JSON.stringify({
+    const baseContext = {
+      courseTitle: aiContext.course?.title ?? '',
+      lessonTitle: aiContext.lesson?.title ?? '',
+      lessonSummary: aiContext.lesson?.summaryIntro ?? '',
+      overallPercent: aiContext.overallPercent,
+      completedLessons: aiContext.completedLessons,
+      totalLessons: aiContext.totalLessons,
+      isQuizPage: aiContext.isQuizPage,
+      mentorPolicy: 'HINTS_ONLY_NO_DIRECT_SOLUTIONS',
+    };
+
+    const railwayPayload = JSON.stringify({
       message: trimmed,
       history: recentHistory,
-      context: {
-        courseTitle: aiContext.course?.title ?? '',
-        lessonTitle: aiContext.lesson?.title ?? '',
-        lessonSummary: aiContext.lesson?.summaryIntro ?? '',
-        overallPercent: aiContext.overallPercent,
-        completedLessons: aiContext.completedLessons,
-        totalLessons: aiContext.totalLessons,
-        isQuizPage: aiContext.isQuizPage,
-      },
+      context: baseContext,
     });
 
-    const endpoints = [getRailwayAiUrl(), CLOUDFLARE_AI_URL];
-    for (const url of endpoints) {
+    const cfFallbackPayload = JSON.stringify({
+      message: `[РЕЖИМ НАСТАВНИКА: давай ТОЛЬКО подсказки и наводящий вопрос. НЕ решай задачу, НЕ пиши готовый код и НЕ называй ответ теста.]\n\n${trimmed}`,
+      history: recentHistory,
+      context: baseContext,
+    });
+
+    const attempts = [
+      { url: getRailwayAiUrl(), body: railwayPayload },
+      { url: CLOUDFLARE_AI_URL, body: cfFallbackPayload },
+    ];
+    for (const attempt of attempts) {
       if (signal.aborted) return null;
       try {
-        const res = await fetch(url, {
+        const res = await fetch(attempt.url, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: payload,
+          body: attempt.body,
           signal,
         });
         if (res.ok) {
@@ -362,7 +374,7 @@ export function AiMentorWidget() {
       {
         id: `welcome-${Date.now()}`,
         role: 'assistant',
-        text: 'Чат очищен! Пиши на русском или English — готов к новым вопросам.',
+        text: 'Чат очищен! Напиши, на каком шаге задачи или темы ты застрял — помогу подсказкой без готового ответа.',
       },
     ]);
   };
@@ -391,8 +403,8 @@ export function AiMentorWidget() {
                   }}
                 >
                   {routeCtx.lesson
-                    ? `Урок ${routeCtx.lesson.order} · ${formatModelLabel(modelInfo)}`
-                    : `${formatModelLabel(modelInfo)} · RU / EN`}
+                    ? `Только подсказки · Урок ${routeCtx.lesson.order}`
+                    : `Только подсказки · ${formatModelLabel(modelInfo)}`}
                 </div>
               </div>
             </div>
@@ -472,7 +484,7 @@ export function AiMentorWidget() {
               style={{ minHeight: 40, fontSize: '0.88rem' }}
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Напишите вопрос на русском или English..."
+              placeholder="Спроси подсказку или покажи ход мыслей (RU / EN)..."
               aria-label="Сообщение для Поток AI"
             />
             <button

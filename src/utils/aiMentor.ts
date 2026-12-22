@@ -39,16 +39,16 @@ export function resolveRouteContext(pathname: string): {
 export function getSuggestedPrompts(ctx: AiContextInfo): string[] {
   if (ctx.lesson && ctx.isQuizPage) {
     return [
-      'Дай подсказку к тесту без спойлера',
+      'Дай наводящую подсказку к тесту',
       'Сколько нужно процентов для зачёта?',
-      'Разбери главную идею этого урока',
+      'На какую тему урока опереться?',
     ];
   }
   if (ctx.lesson && ctx.course) {
     return [
-      'Объясни этот урок простыми словами',
-      'Разбери пример кода из урока',
-      'Дай подсказку к тесту урока',
+      'Дай подсказку, как понять этот урок',
+      'На что обратить внимание в коде?',
+      'Подготовь наводящую подсказку к тесту',
       'Почему следующий урок закрыт?',
     ];
   }
@@ -56,7 +56,7 @@ export function getSuggestedPrompts(ctx: AiContextInfo): string[] {
     return [
       `О чём курс «${ctx.course.title}»?`,
       'Как получить сертификат по курсу?',
-      'Что изучить в первую очередь?',
+      'С чего лучше начать?',
     ];
   }
   return [
@@ -190,39 +190,54 @@ export function generateAiMentorReply(rawQuery: string, ctx: AiContextInfo): AiR
     };
   }
 
-  // Current lesson: Quiz hint without spoilers
-  if (/(подсказк|помоги с тестом|как сдать|процент.*зач|сколько.*вопрос)/.test(q)) {
+  // Strict Hint-Only Guard: refuse direct solutions, homework solving, or quiz answer spoilers
+  if (
+    /(реши.*задач|реши.*за мене|сделай за меня|напиши готовый код|дай.*готовый.*код|дай.*точный ответ|скажи.*правильный ответ|какой правильный|какая буква|какой вариант|ответ на тест|solve this|give me the exact answer|write the full solution|which option is correct|tell me the answer)/i.test(
+      q,
+    )
+  ) {
     if (ctx.lesson && ctx.course) {
-      const bullets = ctx.lesson.keyTakeaways.map((t, i) => `${i + 1}. ${t}`).join('\n');
       return {
-        text: `Подсказка к тесту урока «${ctx.lesson.title}» (без прямых спойлеров — для зачёта нужно ≥ ${PASSING_SCORE_PERCENT}%):\n\nОбратите особое внимание на 3 ключевых тезиса конспекта:\n${bullets}`,
+        text: `Я работаю в режиме наставника и не даю готовых решений или точных ответов — так знания закрепляются намного лучше!\n\nНаводящая подсказка по уроку «${ctx.lesson.title}»:\n• Опирайся на ключевую идею: ${ctx.lesson.keyTakeaways[0]}\n• Перепроверь, какую проблему решает этот приём в конспекте.\n\nПопробуй сформулировать свой вариант ответа или шаг решения — я подскажу, в верном ли направлении ты идёшь!`,
+        actions: ctx.isQuizPage
+          ? [{ label: 'Освежить конспект', to: `/course/${ctx.course.id}/lesson/${ctx.lesson.id}` }]
+          : [{ label: 'Проверить себя в тесте', to: `/course/${ctx.course.id}/lesson/${ctx.lesson.id}/quiz` }],
+      };
+    }
+    return {
+      text: 'Я работаю в режиме наставника: не решаю задачи и не выдаю готовые ответы, а помогаю дойти до решения самостоятельно.\n\nПодсказка: разбей задачу на 2–3 маленьких шага (что на входе → какое правило/метод применить → что ожидаем на выходе). Напиши, на каком именно шаге ты остановился — я дам точную подсказку!',
+    };
+  }
+
+  // Current lesson: Quiz hint without spoilers
+  if (/(подсказк|помоги с тестом|как сдать|процент.*зач|сколько.*вопрос|наводящ)/.test(q)) {
+    if (ctx.lesson && ctx.course) {
+      return {
+        text: `Наводящая подсказка к уроку «${ctx.lesson.title}» (без прямых ответов — порог зачёта ≥ ${PASSING_SCORE_PERCENT}%):\n\n1. Подумай, зачем нужен главный приём урока: «${ctx.lesson.keyTakeaways[0]}».\n2. Проверь в конспекте, какая ошибка возникает, если это правило нарушить.\n\nКакая часть вопроса вызывает сомнение? Напиши свой вариант логики — помогу проверить без спойлера.`,
         actions: ctx.isQuizPage
           ? [{ label: 'Вернуться к конспекту', to: `/course/${ctx.course.id}/lesson/${ctx.lesson.id}` }]
           : [{ label: 'Перейти к тесту', to: `/course/${ctx.course.id}/lesson/${ctx.lesson.id}/quiz` }],
       };
     }
     return {
-      text: `В каждом тесте 3 вопроса строго по тезисам конспекта. Проходной порог — ${PASSING_SCORE_PERCENT}% (достаточно ответить верно на 3 из 3 или 2+ в расширенных модулях). Если ошиблись — после проверки сразу покажется разбор каждого вопроса и тест можно пересдать.`,
+      text: `В каждом тесте 3 вопроса по ключевым принципам урока (порог — ${PASSING_SCORE_PERCENT}%). Я не подсказываю правильный вариант напрямую, но помогу разобрать логику: напиши, какой термин или шаг непонятен!`,
     };
   }
 
-  // Current lesson: Explain code
+  // Current lesson: Guided code hint (no copy-paste solution dump)
   if (/(код|пример|синтаксис|разбери код|фрагмент)/.test(q) && ctx.lesson) {
-    const code = ctx.lesson.codeExample?.code ?? ctx.lesson.chapters[0]?.codePreview;
     return {
-      text: `Разбор практики урока «${ctx.lesson.title}»:\n${ctx.lesson.summaryIntro}\n\nГлавный принцип в примере (${ctx.lesson.codeExample?.caption ?? 'ключевой фрагмент'}): ${ctx.lesson.keyTakeaways[0]}`,
-      code,
+      text: `Подсказка по коду урока «${ctx.lesson.title}» (без готового решения):\n\n• Главная идея фрагмента (${ctx.lesson.codeExample?.caption ?? 'ключевой приём'}): ${ctx.lesson.keyTakeaways[0]}\n• Обрати внимание в конспекте на входные данные, типы и то, как обрабатывается граничный случай.\n\nНапиши, какая именно строка или концепция кажется сложной — направлю подсказкой!`,
       actions: ctx.course
-        ? [{ label: 'Закрепить в тесте', to: `/course/${ctx.course.id}/lesson/${ctx.lesson.id}/quiz` }]
+        ? [{ label: 'Открыть конспект урока', to: `/course/${ctx.course.id}/lesson/${ctx.lesson.id}` }]
         : undefined,
     };
   }
 
-  // Current lesson: Explain simply
-  if (/(объясни|простыми словами|суть|главн|о чём.*урок|тема урока)/.test(q) && ctx.lesson && ctx.course) {
-    const points = ctx.lesson.keyTakeaways.map((t) => `• ${t}`).join('\n');
+  // Current lesson: Explain simply (conceptual direction + guiding question)
+  if (/(объясни|простыми словами|суть|главн|о чём.*урок|тема урока|понять)/.test(q) && ctx.lesson && ctx.course) {
     return {
-      text: `Краткий разбор урока «${ctx.lesson.title}»:\n${ctx.lesson.summaryIntro}\n\nЧто важно запомнить:\n${points}`,
+      text: `Направляющая подсказка по теме «${ctx.lesson.title}»:\n${ctx.lesson.summaryIntro}\n\nКлючевой ориентир: ${ctx.lesson.keyTakeaways[0]}\n\nПопробуй своими словами описать, где этот приём пригодится в реальном проекте — и переходи к проверке в тесте!`,
       actions: [
         { label: 'Сдать тест по уроку', to: `/course/${ctx.course.id}/lesson/${ctx.lesson.id}/quiz` },
       ],
@@ -263,16 +278,15 @@ export function generateAiMentorReply(rawQuery: string, ctx: AiContextInfo): AiR
   // About the AI itself
   if (/(какая модель|кто ты|gpt|gemini|claude|нейросет|как ты работаешь)/.test(q)) {
     return {
-      text: 'Я «Поток AI» — встроенный автономный RAG-наставник платформы. Я индексирую все 6 курсов, 18 уроков, примеры кода, тесты и ваш текущий прогресс прямо в браузере, поэтому отвечаю мгновенно, без утечки данных и работаю даже без внешнего API-ключа.',
+      text: 'Я «Поток AI» — встроенный наставник платформы (режим «Только подсказки»). Я знаю все 8 курсов и 24 урока, но принципиально не решаю задачи за студента — а помогаю прийти к правильному ответу через подсказки и наводящие вопросы.',
     };
   }
 
-  // RAG search across all 6 courses & 18 lessons
+  // RAG search across all 8 courses & 24 lessons (hints only, no code dump)
   const match = findBestLessonMatch(rawQuery);
   if (match) {
     return {
-      text: `Нашел точный материал в курсе «${match.course.title}» → Урок ${match.lesson.order} «${match.lesson.title}»:\n\n${match.lesson.summaryIntro}\n\nКлючевой тезис: ${match.lesson.keyTakeaways[0]}`,
-      code: match.lesson.codeExample?.code,
+      text: `Подсказка: нужная тема разбирается в курсе «${match.course.title}» → Урок ${match.lesson.order} «${match.lesson.title}».\n\nНа что опереться: ${match.lesson.keyTakeaways[0]}\n\nОткрой конспект урока, попробуй применить идею сам и напиши, если понадобится следующая подсказка!`,
       actions: [
         { label: `Открыть урок ${match.lesson.order}`, to: `/course/${match.course.id}/lesson/${match.lesson.id}` },
         { label: 'О курсе', to: `/course/${match.course.id}` },
@@ -283,13 +297,13 @@ export function generateAiMentorReply(rawQuery: string, ctx: AiContextInfo): AiR
   // Fallback with context
   if (ctx.course) {
     return {
-      text: `Я специализируюсь на материалах платформы «Поток» и техподдержке. Сейчас вы в курсе «${ctx.course.title}». Попробуйте спросить про тему текущего урока, разбор кода, подсказку к тесту или как получить сертификат!`,
+      text: `Я наставник «Поток AI» (работаю в режиме подсказок без готовых решений). Сейчас вы в курсе «${ctx.course.title}». Опишите, на каком шаге вы застряли — дам наводящую подсказку!`,
       actions: [{ label: 'Программа курса', to: `/course/${ctx.course.id}` }],
     };
   }
 
   return {
-    text: `Не нашёл точного совпадения по запросу «${rawQuery.trim()}», но я отлично разбираюсь во всех 6 курсах платформы (React/TS, FastAPI, UI/UX, PostgreSQL, DevOps, Алгоритмы) и в правилах работы LMS. Попробуйте спросить про конкретную технологию или нажмите на подсказку ниже.`,
+    text: `Я не решаю задачи напрямую, но помогу разобраться подсказками по всем 8 курсам платформы (React/TS, FastAPI, UI/UX, PostgreSQL, DevOps, Алгоритмы, AI/LLM, OWASP). Напишите, какой шаг вызывает затруднение, или выберите подсказку ниже.`,
     actions: [{ label: 'Открыть каталог курсов', to: '/catalog' }],
   };
 }
