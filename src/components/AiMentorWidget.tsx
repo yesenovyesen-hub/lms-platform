@@ -1,6 +1,17 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { ArrowRight, Bot, Check, Copy, Send, Sparkles, Trash2, X } from 'lucide-react';
+import {
+  ArrowRight,
+  Bot,
+  Check,
+  Copy,
+  Maximize2,
+  Minimize2,
+  Send,
+  Sparkles,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { useLms } from '../context/LmsContext';
 import {
   BEG_ANSWER_REGEX,
@@ -27,6 +38,38 @@ interface ActiveModelInfo {
 
 const RAILWAY_API_BASE = 'https://potok-lms-production.up.railway.app';
 const CLOUDFLARE_AI_URL = 'https://potok-lms-ai.sakura-mom-app.workers.dev/api/ai';
+const PANEL_SIZE_STORAGE_KEY = 'potok-ai-panel-size-v1';
+const DEFAULT_PANEL_SIZE = { width: 420, height: 560 };
+
+interface PanelSize {
+  width: number;
+  height: number;
+}
+
+function clampPanelSize(size: PanelSize): PanelSize {
+  if (typeof window === 'undefined') return size;
+  const maxW = Math.max(340, window.innerWidth - 36);
+  const maxH = Math.max(380, window.innerHeight - 108);
+  return {
+    width: Math.round(Math.min(maxW, Math.max(320, size.width))),
+    height: Math.round(Math.min(maxH, Math.max(360, size.height))),
+  };
+}
+
+function loadSavedPanelSize(): PanelSize {
+  if (typeof window === 'undefined') return DEFAULT_PANEL_SIZE;
+  try {
+    const raw = localStorage.getItem(PANEL_SIZE_STORAGE_KEY);
+    if (!raw) return DEFAULT_PANEL_SIZE;
+    const parsed = JSON.parse(raw) as Partial<PanelSize>;
+    if (typeof parsed.width === 'number' && typeof parsed.height === 'number') {
+      return clampPanelSize({ width: parsed.width, height: parsed.height });
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return DEFAULT_PANEL_SIZE;
+}
 
 function getRailwayAiUrl(): string {
   if (typeof window === 'undefined') return `${RAILWAY_API_BASE}/api/ai`;
@@ -104,6 +147,17 @@ export function AiMentorWidget() {
   const [isOpen, setIsOpen] = useState(false);
   const [input, setInput] = useState('');
   const [isTyping, setIsTyping] = useState(false);
+  const [panelSize, setPanelSize] = useState<PanelSize>(() => loadSavedPanelSize());
+  const [isExpanded, setIsExpanded] = useState(false);
+  const [isResizing, setIsResizing] = useState(false);
+  const prevSizeRef = useRef<PanelSize>(DEFAULT_PANEL_SIZE);
+  const resizeStateRef = useRef<{
+    edge: 'left' | 'top' | 'corner';
+    startX: number;
+    startY: number;
+    startW: number;
+    startH: number;
+  } | null>(null);
   const [modelInfo, setModelInfo] = useState<ActiveModelInfo>({
     provider: 'cloudflare-ai',
     model: 'Llama 3.3 70B',
@@ -152,6 +206,97 @@ export function AiMentorWidget() {
     clearTimer();
     abortRef.current?.abort();
   }, []);
+
+  // Re-clamp panel size on viewport resize
+  useEffect(() => {
+    const onResize = () => {
+      setPanelSize((prev) => clampPanelSize(prev));
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  const persistPanelSize = useCallback((size: PanelSize) => {
+    try {
+      localStorage.setItem(PANEL_SIZE_STORAGE_KEY, JSON.stringify(size));
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  const handleResizeStart = useCallback(
+    (edge: 'left' | 'top' | 'corner') => (e: React.PointerEvent<HTMLDivElement>) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      e.stopPropagation();
+
+      const panel = panelRef.current;
+      const rect = panel?.getBoundingClientRect();
+      const startW = rect ? rect.width : panelSize.width;
+      const startH = rect ? rect.height : panelSize.height;
+
+      resizeStateRef.current = {
+        edge,
+        startX: e.clientX,
+        startY: e.clientY,
+        startW,
+        startH,
+      };
+      setIsResizing(true);
+      setIsExpanded(false);
+
+      const onPointerMove = (moveEvent: PointerEvent) => {
+        const drag = resizeStateRef.current;
+        if (!drag) return;
+        const dx = drag.startX - moveEvent.clientX; // dragging left increases width
+        const dy = drag.startY - moveEvent.clientY; // dragging up increases height
+        const nextW = drag.edge === 'top' ? drag.startW : drag.startW + dx;
+        const nextH = drag.edge === 'left' ? drag.startH : drag.startH + dy;
+        setPanelSize(clampPanelSize({ width: nextW, height: nextH }));
+      };
+
+      const onPointerUp = () => {
+        window.removeEventListener('pointermove', onPointerMove);
+        window.removeEventListener('pointerup', onPointerUp);
+        window.removeEventListener('pointercancel', onPointerUp);
+        resizeStateRef.current = null;
+        setIsResizing(false);
+        setPanelSize((current) => {
+          persistPanelSize(current);
+          return current;
+        });
+      };
+
+      window.addEventListener('pointermove', onPointerMove);
+      window.addEventListener('pointerup', onPointerUp);
+      window.addEventListener('pointercancel', onPointerUp);
+    },
+    [panelSize.height, panelSize.width, persistPanelSize],
+  );
+
+  const handleResetSize = useCallback(() => {
+    const next = clampPanelSize(DEFAULT_PANEL_SIZE);
+    setIsExpanded(false);
+    setPanelSize(next);
+    persistPanelSize(next);
+  }, [persistPanelSize]);
+
+  const handleToggleExpand = useCallback(() => {
+    if (isExpanded) {
+      const restored = clampPanelSize(prevSizeRef.current);
+      setIsExpanded(false);
+      setPanelSize(restored);
+      persistPanelSize(restored);
+      return;
+    }
+    prevSizeRef.current = panelSize;
+    const expanded = clampPanelSize({
+      width: Math.min(920, window.innerWidth - 40),
+      height: Math.min(820, window.innerHeight - 110),
+    });
+    setIsExpanded(true);
+    setPanelSize(expanded);
+  }, [isExpanded, panelSize, persistPanelSize]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -396,7 +541,35 @@ export function AiMentorWidget() {
   return (
     <div className="ai-widget-root no-print">
       {isOpen && (
-        <section ref={panelRef} className="ai-panel" aria-label="ИИ-наставник Поток AI">
+        <section
+          ref={panelRef}
+          className={`ai-panel${isResizing ? ' is-resizing' : ''}${isExpanded ? ' is-expanded' : ''}`}
+          style={{ width: `${panelSize.width}px`, height: `${panelSize.height}px` }}
+          aria-label="ИИ-наставник Поток AI"
+        >
+          {/* Draggable edge & corner resize handles */}
+          <div
+            className="ai-resize-handle ai-resize-left"
+            onPointerDown={handleResizeStart('left')}
+            onDoubleClick={handleResetSize}
+            title="Потяните, чтобы изменить ширину (двойной клик — сброс)"
+            aria-hidden="true"
+          />
+          <div
+            className="ai-resize-handle ai-resize-top"
+            onPointerDown={handleResizeStart('top')}
+            onDoubleClick={handleResetSize}
+            title="Потяните, чтобы изменить высоту (двойной клик — сброс)"
+            aria-hidden="true"
+          />
+          <div
+            className="ai-resize-handle ai-resize-corner"
+            onPointerDown={handleResizeStart('corner')}
+            onDoubleClick={handleResetSize}
+            title="Потяните за угол, чтобы растянуть чат (двойной клик — сброс)"
+            aria-hidden="true"
+          />
+
           <header className="ai-panel-header">
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', minWidth: 0 }}>
               <span className="ai-avatar">
@@ -424,6 +597,16 @@ export function AiMentorWidget() {
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+              <button
+                type="button"
+                className="icon-btn ai-expand-btn"
+                style={{ width: 32, height: 32 }}
+                onClick={handleToggleExpand}
+                aria-label={isExpanded ? 'Свернуть размер чата' : 'Развернуть чат пошире'}
+                title={isExpanded ? 'Вернуть компактный размер' : 'Развернуть чат на экран'}
+              >
+                {isExpanded ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+              </button>
               <button
                 type="button"
                 className="icon-btn"
@@ -494,6 +677,7 @@ export function AiMentorWidget() {
               id="ai-mentor-input"
               name="aiMentorQuery"
               type="text"
+              autoComplete="off"
               className="field-input"
               style={{ minHeight: 40, fontSize: '0.88rem' }}
               value={input}

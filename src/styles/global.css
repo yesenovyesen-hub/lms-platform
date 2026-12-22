@@ -1767,8 +1767,13 @@ dialog.cmd-dialog::backdrop {
 }
 
 .ai-panel {
-  width: min(400px, calc(100vw - 2rem));
-  max-height: min(560px, calc(100dvh - 8.5rem));
+  position: relative;
+  width: min(420px, calc(100vw - 2rem));
+  height: min(560px, calc(100dvh - 8.5rem));
+  min-width: 320px;
+  min-height: 360px;
+  max-width: calc(100vw - 2rem);
+  max-height: calc(100dvh - 6.5rem);
   background: var(--bg-surface);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-xl);
@@ -1778,6 +1783,107 @@ dialog.cmd-dialog::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
   animation: pageIn 200ms var(--ease-out) both;
+  transition: width 180ms var(--ease-out), height 180ms var(--ease-out);
+}
+
+.ai-panel.is-resizing {
+  transition: none;
+  user-select: none;
+  border-color: var(--accent-primary);
+}
+
+/* Draggable edge & corner resize handles */
+.ai-resize-handle {
+  position: absolute;
+  z-index: 12;
+  touch-action: none;
+}
+
+.ai-resize-left {
+  top: 16px;
+  bottom: 16px;
+  left: 0;
+  width: 9px;
+  cursor: ew-resize;
+}
+
+.ai-resize-left::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 2px;
+  transform: translateY(-50%);
+  width: 3px;
+  height: 40px;
+  border-radius: 999px;
+  background: var(--border-strong);
+  opacity: 0.45;
+  transition: opacity 150ms, background 150ms, height 150ms;
+}
+
+.ai-resize-left:hover::after,
+.ai-panel.is-resizing .ai-resize-left::after {
+  opacity: 1;
+  height: 64px;
+  background: var(--accent-primary);
+}
+
+.ai-resize-top {
+  left: 18px;
+  right: 18px;
+  top: 0;
+  height: 9px;
+  cursor: ns-resize;
+}
+
+.ai-resize-top::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 2px;
+  transform: translateX(-50%);
+  width: 44px;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--border-strong);
+  opacity: 0.45;
+  transition: opacity 150ms, background 150ms, width 150ms;
+}
+
+.ai-resize-top:hover::after,
+.ai-panel.is-resizing .ai-resize-top::after {
+  opacity: 1;
+  width: 72px;
+  background: var(--accent-primary);
+}
+
+.ai-resize-corner {
+  top: 0;
+  left: 0;
+  width: 20px;
+  height: 20px;
+  cursor: nwse-resize;
+  z-index: 14;
+}
+
+.ai-resize-corner::after {
+  content: '';
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  width: 8px;
+  height: 8px;
+  border-top: 2px solid var(--text-muted);
+  border-left: 2px solid var(--text-muted);
+  border-top-left-radius: 3px;
+  opacity: 0.55;
+  transition: opacity 150ms, border-color 150ms;
+}
+
+.ai-resize-corner:hover::after,
+.ai-panel.is-resizing .ai-resize-corner::after {
+  opacity: 1;
+  border-color: var(--accent-primary);
 }
 
 .ai-panel-header {
@@ -1903,8 +2009,13 @@ dialog.cmd-dialog::backdrop {
     font-size: 0.84rem;
   }
   .ai-panel {
-    width: calc(100vw - 1.7rem);
+    width: calc(100vw - 1.7rem) !important;
+    height: min(520px, calc(100dvh - 10.5rem)) !important;
     max-height: calc(100dvh - 10.5rem);
+  }
+  .ai-resize-handle,
+  .ai-expand-btn {
+    display: none;
   }
   .header-auth-label {
     display: none;
